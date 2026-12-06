@@ -43,6 +43,7 @@ OUTREACH_SMTP_PASSWORD = ''
 OUTREACH_IMAP_PASSWORD = ''
 OUTREACH_PORTFOLIO_URL = ''
 OUTREACH_WARMUP_ENABLED = False
+OUTREACH_CONTACT_SEARCH = False  # tests must not read real websites; contact tests switch it on
 
 # Older tests use leads without a known country; compliance tests opt in with override_settings.
 OUTREACH_REQUIRE_REGION = False

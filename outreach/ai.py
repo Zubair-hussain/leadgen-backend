@@ -7,7 +7,7 @@ from django.conf import settings
 
 from leadgen import gemini
 
-from . import audit, humanizer, ownership, playbook, research
+from . import audit, contacts, humanizer, ownership, playbook, research
 from .models import OutreachMessage
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,8 @@ Answer "approve" ONLY if every statement is true:
   EXCEPTION: when the recipient facts contain "verified_public_check", our own read-only check of their site REALLY
   ran. The email may then say a quick public check was done and may mention those findings; a link to the full
   report with the evidence is attached automatically below the email. Do not count that as an unverifiable claim.
+  Likewise "verified_contact" is a name the business itself published on its own website: greeting that person
+  by first name is fine.
 - It has no fake urgency, no pressure, no misleading subject, no spam wording, no offensive or risky content.
 - It is addressed to a business, makes one clear low-pressure request, and is polite.
 - It is relevant to the recipient's business shown in the facts.
@@ -152,6 +154,9 @@ def review_email(message):
     checked = verified_check(message)
     if checked:
         facts['verified_public_check'] = checked
+    person = contacts.verified_contact(message.lead) if message.lead_id else None
+    if person:
+        facts['verified_contact'] = person
     prompt = REVIEW_PROMPT.format(facts=json.dumps(facts), subject=message.subject, body=message.body)
     try:
         result = gemini.generate(prompt, json_output=True, temperature=0)
@@ -186,6 +191,10 @@ def write_draft_text(lead, attempts=3):
         confirmed, why = ownership.confirm(lead)
         if not confirmed:
             raise SkipLead(f'Personal address not confirmed as the owner\'s: {why}.')
+    contacts.enrich(lead)  # who owns it and the best published address; never raises
+    owner = contacts.first_name(lead)
+    if owner:
+        greeting = '"Hi ' + owner + ',"'
     audit_facts, linked = audit_prompt_part(lead)
     facts = playbook.lead_facts(lead)
     for _ in range(attempts):
@@ -221,6 +230,6 @@ def write_drafts(owner, leads):
             skipped.append({'lead_id': lead.pk, 'email': lead.email, 'reason': str(exc)})
             continue
         created.append(OutreachMessage.objects.create(
-            owner=owner, lead=lead, to_email=lead.email, subject=subject[:200], body=body,
+            owner=owner, lead=lead, to_email=contacts.best_email(lead), subject=subject[:200], body=body,
         ))
     return created, skipped

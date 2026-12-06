@@ -62,7 +62,7 @@ def pipeline_status():
     from leads.models import Lead
 
     from . import services
-    from .models import LeadAudit, OutreachBatch, OutreachMessage, SendThrottle
+    from .models import LeadAudit, LeadEnrichment, OutreachBatch, OutreachMessage, SendThrottle
 
     def tally(queryset, field):
         return {row[field]: row['n'] for row in queryset.values(field).annotate(n=Count('pk'))}
@@ -87,6 +87,8 @@ def pipeline_status():
         'queued_by_region': tally_regions(OutreachMessage.objects.filter(status='queued').select_related('lead')),
         'held_reasons': tally(OutreachMessage.objects.filter(status='draft').exclude(hold_reason=''), 'hold_reason'),
         'audits': LeadAudit.objects.count(),
+        'enriched': LeadEnrichment.objects.count(),
+        'owners_named': LeadEnrichment.objects.exclude(contact_name='').count(),
         'sent_today': services.sent_counts(now)['today'],
         'next_send_at': throttle.next_send_at.isoformat() if throttle else None,
         'open_send_regions': [r or 'any' for r in ('',) + compliance.REGIONS if services.in_send_window(now, r)],

@@ -302,6 +302,8 @@ OUTREACH_BATCH_REVIEW = env_bool('OUTREACH_BATCH_REVIEW', True)
 # False = no review or "[Auto-send]" emails at all. Drafts that pass every check are sent on their own, and the
 # Sunday report lists everything that was sent or held back (with a review link for the held ones).
 OUTREACH_REVIEW_EMAILS = env_bool('OUTREACH_REVIEW_EMAILS', True)
+# Read each business's own website for the owner's name and best published address before drafting.
+OUTREACH_CONTACT_SEARCH = env_bool('OUTREACH_CONTACT_SEARCH', True)
 OUTREACH_BATCH_QUIET_SECONDS = int(os.getenv('OUTREACH_BATCH_QUIET_SECONDS', '120'))
 OUTREACH_BATCH_MAX = int(os.getenv('OUTREACH_BATCH_MAX', '100'))
 # If you do not answer in time, emails that pass EVERY check are sent; anything uncertain is held.

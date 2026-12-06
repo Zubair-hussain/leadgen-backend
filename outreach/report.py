@@ -11,7 +11,7 @@ from leads.models import Lead
 
 from . import mailer, research
 from .batches import batch_url
-from .models import LeadAudit, OutreachBatch, OutreachMessage, SendThrottle, Suppression
+from .models import LeadAudit, LeadEnrichment, OutreachBatch, OutreachMessage, SendThrottle, Suppression
 
 logger = logging.getLogger(__name__)
 Status = OutreachMessage.Status
@@ -67,6 +67,11 @@ def collect(now):
         'waiting': messages.filter(status__in=(Status.DRAFT, Status.QUEUED)).count(),
         'per_day': [(day, per_day.get(day, 0)) for day in days],
         'audits': LeadAudit.objects.filter(checked_at__gte=start, checked_at__lt=now).count(),
+        'owners_found': LeadEnrichment.objects.filter(checked_at__gte=start, checked_at__lt=now)
+                                              .exclude(contact_name='').count(),
+        'owner_addresses': LeadEnrichment.objects.filter(checked_at__gte=start, checked_at__lt=now)
+                                                 .exclude(best_email='').count(),
+        'enriched': LeadEnrichment.objects.filter(checked_at__gte=start, checked_at__lt=now).count(),
         'ai_written_week': messages.filter(parent__isnull=True, created_at__gte=start, created_at__lt=now).count(),
         'ai_written_total': messages.filter(parent__isnull=True).count(),
         'sent_list': [(research.business_name(m.lead) if m.lead_id else '', m.to_email, m.subject)
@@ -129,7 +134,9 @@ def build(stats):
     lines += ['', f"All-time emails sent: {stats['all_time_sent']}"]
     lines += ['', f"Written by the AI this week: {stats['ai_written_week']} first emails "
                   f"({stats['ai_written_total']} since the start)",
-              f"Free site checks built this week: {stats['audits']}"]
+              f"Free site checks built this week: {stats['audits']}",
+              f"Owners found by name on their own sites: {stats['owners_found']} of {stats['enriched']} checked "
+              f"({stats['owner_addresses']} with the owner's own address)"]
     if stats['sent_list']:
         lines += ['', 'Emails sent this week:']
         lines += [f"  - {name or 'business'} | {to} | {subject[:50]}" for name, to, subject in stats['sent_list']]
