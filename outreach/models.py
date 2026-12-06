@@ -75,6 +75,27 @@ class LeadAudit(models.Model):
         return f"{self.lead_id}: {self.kind} {self.data.get('score', '?')}/100"
 
 
+class LeadEnrichment(models.Model):
+    """Who to write to and where, read from the business's OWN website (never bought, guessed or scraped from
+    social networks): the owner or decision maker's name and the best published address."""
+
+    lead = models.OneToOneField(Lead, on_delete=models.CASCADE, related_name='enrichment')
+    contact_name = models.CharField(max_length=120, blank=True)
+    contact_title = models.CharField(max_length=80, blank=True)
+    confidence = models.CharField(max_length=10, blank=True, help_text="high = an explicit owner/founder title")
+    best_email = models.EmailField(blank=True)
+    emails = models.JSONField(default=list, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    checked_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.lead_id}: {self.contact_name or 'no name'} <{self.best_email}>"
+
+    @property
+    def first_name(self):
+        return self.contact_name.split(' ')[0] if self.contact_name else ''
+
+
 class OutreachMessage(models.Model):
     """One personalised email to one lead, gated by human approval."""
 
