@@ -9,6 +9,7 @@ Nothing here sends email. Drafts join the normal review batch, so you get one re
 if OUTREACH_AUTO_SEND_ENABLED is on, only drafts that pass every check are sent after the wait.
 """
 import logging
+import random
 import time as clock
 import zoneinfo
 from datetime import datetime, time, timedelta
@@ -24,8 +25,8 @@ from leadgen import gemini
 from leads.models import Lead
 from leads.regions import region_of
 
-from . import audit, compliance, ownership
-from .models import OutreachMessage, SendThrottle
+from . import audit, budget, compliance, contacts, ownership
+from .models import HuntLog, OutreachMessage, SendThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +60,18 @@ def owner():
     return user
 
 
-def target_for(now):
-    options = targets()
-    return options[now.date().toordinal() % len(options)] if options else None
+def grid():
+    """Every (niche, city) to hunt: your explicit targets first, then the niche x city grid in a fixed shuffled
+    order, so consecutive hunts jump between trades and towns instead of walking down one list."""
+    explicit = targets()
+    combos = [(niche, city) for niche in settings.OUTREACH_AUTOPILOT_NICHES for city in settings.OUTREACH_AUTOPILOT_CITIES]
+    random.Random(settings.SECRET_KEY).shuffle(combos)
+    return explicit + [combo for combo in combos if combo not in explicit]
+
+
+def next_target(user):
+    options = grid()
+    return options[HuntLog.objects.filter(owner=user).count() % len(options)] if options else None
 
 
 def local_zone():
@@ -79,25 +89,57 @@ def day_start(now):
 
 
 def _claim_hunt(now):
-    """True once per day, at or after the start hour: the first caller moves the marker to tomorrow."""
+    """True for one caller at a time, and not more than once per OUTREACH_AUTOPILOT_HUNT_GAP_MINUTES, so two
+    overlapping scheduler calls can never hunt twice (a hunt costs search credits)."""
     with transaction.atomic():
         marker, _ = SendThrottle.objects.select_for_update().get_or_create(
             key=HUNT_KEY, defaults={'next_send_at': now - timedelta(days=1)})
         if marker.next_send_at > now:
             return False
-        marker.next_send_at = day_start(now) + timedelta(days=1)
+        marker.next_send_at = now + timedelta(minutes=settings.OUTREACH_AUTOPILOT_HUNT_GAP_MINUTES)
         marker.save(update_fields=['next_send_at'])
     return True
 
 
-def hunt(user, now):
+def hunts_today(user, now):
+    return HuntLog.objects.filter(owner=user, created_at__gte=day_start(now)).count()
+
+
+def leads_today(user, now):
+    return Lead.objects.filter(owner=user, created_at__gte=day_start(now)).exclude(email__isnull=True).count()
+
+
+def want_hunt(user, now):
+    """Hunt only while today's quota is open AND fewer leads are waiting than a day's drafts need."""
+    if hunts_today(user, now) >= settings.OUTREACH_AUTOPILOT_HUNTS_PER_DAY:
+        return False
+    if leads_today(user, now) >= settings.OUTREACH_AUTOPILOT_LEADS_PER_DAY:
+        return False
+    return len(draftable_leads(user, settings.OUTREACH_AUTOPILOT_DRAFTS_PER_DAY)) < settings.OUTREACH_AUTOPILOT_DRAFTS_PER_DAY
+
+
+def hunt(user, now):  # pylint: disable=unused-argument
+    """One search: Apify first while its monthly allowance lasts, SerpAPI as top-up, never past the reserves."""
     from leads.services import LeadGenerator
 
-    category, location = target_for(now)
-    saved = LeadGenerator().generate_leads(
-        category, settings.OUTREACH_AUTOPILOT_PLATFORMS, target_location=location, owner=user)
-    logger.info('Autopilot found %s new leads for %s in %s', len(saved), category, location)
-    return f'hunted {len(saved)} new leads: {category} in {location}'
+    category, location = next_target(user)
+    apify = settings.OUTREACH_AUTOPILOT_APIFY and budget.apify_ok()
+    pages = settings.OUTREACH_SERP_PAGES
+    if not apify and not budget.serpapi_ok(pages):
+        note = f'budget used up (SerpAPI left {budget.serpapi_left()}, Apify USD left {budget.apify_left_usd()})'
+        HuntLog.objects.create(owner=user, category=category, location=location, source='none', note=note[:200])
+        return f'hunt-skipped: {note}'
+    generator = LeadGenerator()
+    saved = generator.generate_leads(
+        category, settings.OUTREACH_AUTOPILOT_PLATFORMS, target_location=location, owner=user,
+        is_professional=apify, use_ai_filter=False, serp_pages=pages)
+    sources = {item.get('source') for item in saved}
+    source = 'apify' if 'apify-maps' in sources or (apify and not sources) else 'serpapi'
+    phone_only = generator.phone_only_saved if isinstance(generator.phone_only_saved, int) else 0
+    HuntLog.objects.create(owner=user, category=category, location=location, source=source, saved=len(saved),
+                           phone_only=phone_only)
+    logger.info('Autopilot found %s new leads for %s in %s via %s', len(saved), category, location, source)
+    return f'hunted {len(saved)} new leads ({source}, {phone_only} phone-only): {category} in {location}'
 
 
 def draftable_leads(user, limit):
@@ -120,6 +162,8 @@ def draftable_leads(user, limit):
         country = compliance.lead_country(lead)
         if not region_of(country) or country in blocked:
             continue
+        if lead.link and not contacts.same_site(lead.email, lead.link):
+            continue  # not on their own domain and not a personal mailbox: not proven to be theirs
         if region_of(country) in ('UK', 'EU', 'AU') and compliance.is_freemail(lead.email):
             continue
         result.append(lead)
@@ -153,11 +197,11 @@ def run_autopilot(now=None, force_hunt=False):
     user = owner()
     if user is None:
         return 'owner-not-found (set OUTREACH_AUTOPILOT_OWNER)'
-    if not targets():
-        return 'no-targets (set OUTREACH_AUTOPILOT_TARGETS)'
+    if not grid():
+        return 'no-targets (set OUTREACH_AUTOPILOT_NICHES and OUTREACH_AUTOPILOT_CITIES)'
     if now < day_start(now):
         return f'waiting-until-{settings.OUTREACH_AUTOPILOT_HOUR:02d}:00-{settings.OUTREACH_AUTOPILOT_TIMEZONE}'
-    if force_hunt or _claim_hunt(now):
+    if force_hunt or (want_hunt(user, now) and _claim_hunt(now)):
         return hunt(user, now)
 
     release_busy_parked(user)

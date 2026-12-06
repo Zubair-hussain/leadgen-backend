@@ -45,6 +45,7 @@ someone replies, and emails you a report every Sunday.
 
 | | |
 | --- | --- |
+| 🧲 **Finds ~20 real leads a day** | Several hunts a day over a niche x city grid (16 trades x 16 towns), only while fewer leads are waiting than a day's drafts need. **Apify first** (its free allowance is untouched), **SerpAPI as top-up**, both guarded by their remaining monthly budget so nothing runs dry. The Maps facts that come with each result are saved, so no extra paid lookup is needed per lead. |
 | 🔎 **Finds leads** | Google Maps (SerpAPI) by niche and city, rotating through your target list. Reads each business website for a real, working email (MX checked). Optional Apify deep crawl, Yelp, Nextdoor, True Local. |
 | ✍️ **Writes like a person** | Gemini drafts a 50-100 word email that opens with *their* business and offers the one service that fits: no website → design & layout, has a website → a free security check or SEO check. A humanizer and a playbook score (Cold Email Hall of Fame rules) reject anything robotic. |
 | 👤 **Finds the owner** | Before drafting, it reads the business's own About, Team and Contact pages (never LinkedIn, never a bought list) for the owner or founder's name next to an explicit title, or a founder in the site's structured data. A confirmed name becomes the greeting ("Hi Ty,") and, when the site itself publishes the owner's own address (`ty@...`), the email goes there instead of `info@`. Addresses are never guessed from a name pattern. |
@@ -52,8 +53,8 @@ someone replies, and emails you a report every Sunday.
 | 🧑‍💼 **Owner Gmail first** | Small-business owners who publish their own `@gmail.com` reply the most, so they are drafted first and rank first when sending. A personal address is only used when it is **proven to be theirs**: the exact address is published on the business's own website (home or contact page, read fresh), and Google Maps lists that same site. Unproven ones are skipped or held. UK/EU/AU personal mailboxes stay blocked by law. |
 | 📞 **No-website businesses** | A business with no website has no email we can lawfully find (emails are only read from a business's own published site). They are saved as phone-only leads and listed in the Sunday report for you to call or message yourself. Free-builder sites (`*.wixsite.com`, `*.business.site`...) are drafted first. |
 | ✅ **Asks you first** | Drafts are grouped into **one** review email. Approve, edit or reject in one click, or let auto-send release only the drafts that pass every check after a few hours. |
-| 📬 **Sends like a person** | From `hello@yourdomain` through Resend: 5 a day, **30-50 minutes apart** (never a burst), 07:00-11:00 in the **lead's** time zone, weekdays only. |
-| 🔁 **Follows up politely** | Up to 3 follow-ups in the same thread (days 3, 4, 7), stopped instantly by a reply, a bounce or an unsubscribe. |
+| 📬 **Sends like a person** | From `hello@yourdomain` through Resend: **about 20 a day** (16 to 20, ramping up 2 a day from a start date), **10-25 minutes apart** (never a burst), 07:00-17:00 in the **lead's** time zone, weekdays only. **Pauses itself** if more than 8 % of recent first emails bounce. |
+| 🔁 **Follows up politely** | Up to 3 follow-ups in the same thread (days 3, 4, 7), stopped instantly by a reply, a bounce or an unsubscribe. Follow-ups use at most 30 % of the day, so new leads are never crowded out. |
 | 🛡️ **Protects your domain** | One-click unsubscribe (RFC 8058), bounce and spam-complaint webhook, per-day and per-hour caps. |
 | 📊 **Reports to you** | Every Sunday 18:00: emails sent, replies, reply rate, new leads, bounces, opt-outs, sent per day, health warnings. |
 
@@ -223,7 +224,15 @@ Every push to `main` deploys automatically.
 | `OUTREACH_DRY_RUN` | `True` | everything runs, nothing leaves |
 | `OUTREACH_DAILY_MIN` / `OUTREACH_DAILY_LIMIT` / `OUTREACH_HOURLY_LIMIT` | `5` / `5` / `5` | caps |
 | `OUTREACH_SEND_HOUR_START` / `_END` / `OUTREACH_WEEKDAYS_ONLY` | `7` / `11` / `True` | window, in each lead's time zone |
-| `OUTREACH_MIN_DELAY_SECONDS` / `_MAX_DELAY_SECONDS` / `OUTREACH_HOURLY_LIMIT` | `1800` / `3000` / `2` | gap between emails (30-50 min) and max per hour |
+| `OUTREACH_DAILY_MIN` / `OUTREACH_DAILY_LIMIT` | `16` / `20` | each day's random target ("around 20") |
+| `OUTREACH_WARMUP_FROM` / `_START` / `_STEP` | `2026-12-06` / `8` / `2` | the daily limit starts at 8 on that date and grows by 2 a day until it reaches the target |
+| `OUTREACH_MIN_DELAY_SECONDS` / `_MAX_DELAY_SECONDS` / `OUTREACH_HOURLY_LIMIT` | `600` / `1500` / `5` | gap between emails (10-25 min) and max per hour |
+| `OUTREACH_FOLLOWUP_MAX_SHARE` | `0.3` | follow-ups never take more than this share of a day |
+| `OUTREACH_MAX_BOUNCE_RATE` / `OUTREACH_BOUNCE_MIN_SAMPLE` | `0.08` / `25` | sending pauses above this bounce rate (14 days, once 25 emails are in the sample) |
+| `OUTREACH_AUTOPILOT_NICHES` / `_CITIES` | comma lists | the grid of searches (every niche in every city) |
+| `OUTREACH_AUTOPILOT_LEADS_PER_DAY` / `_HUNTS_PER_DAY` / `_DRAFTS_PER_DAY` | `24` / `5` / `24` | lead and draft quotas |
+| `OUTREACH_AUTOPILOT_APIFY` / `OUTREACH_APIFY_PLACES` / `OUTREACH_SERP_PAGES` | `True` / `30` / `2` | Apify first, places per Apify run, Google Maps pages per SerpAPI hunt |
+| `OUTREACH_SERPAPI_RESERVE` / `OUTREACH_APIFY_RESERVE_USD` | `20` / `0.3` | hunts stop before the last of a paid allowance is spent |
 | `OUTREACH_CONTACT_SEARCH` | `True` | read each lead's own website for the owner's name and best published address before drafting |
 | `OUTREACH_PUBLIC_URL` | `https://check.yourdomain.com` | address used in email links; a custom domain looks better to spam filters than `*.vercel.app` |
 | `OUTREACH_PACKAGES` | `[{"name":"Starter","tag":"...","items":["..."],"price":"$300"}]` | replaces the default packages (no prices unless you set them) |

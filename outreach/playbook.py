@@ -13,7 +13,7 @@ The rest of outreach uses this module to:
 """
 import random
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.utils import timezone
@@ -177,6 +177,9 @@ def daily_limit(now=None):
         return cap
     from .models import OutreachMessage
 
+    if settings.OUTREACH_WARMUP_FROM:  # volume was raised on this date: ramp up from it, not from the very first send
+        days = (today - date.fromisoformat(settings.OUTREACH_WARMUP_FROM)).days
+        return min(cap, settings.OUTREACH_WARMUP_START + settings.OUTREACH_WARMUP_STEP * max(days, 0))
     first = (OutreachMessage.objects.filter(status=OutreachMessage.Status.SENT, dry_run=False)
              .order_by('sent_at').values_list('sent_at', flat=True).first())
     if first is None:

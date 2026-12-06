@@ -177,6 +177,30 @@ def thread_headers(message):
     return {'in_reply_to': ids[-1], 'references': ' '.join(ids), 'thread_id': message.parent.gmail_thread_id}
 
 
+def choose_candidate(candidates, open_regions, followups_today, followup_cap):
+    """The next message to send: best priority in an open region. Once today's follow-up share is used up,
+    first emails to new leads go ahead of follow-ups; a follow-up is still sent when nothing else can be,
+    so no slot is wasted."""
+    fallback = None
+    for candidate in candidates:
+        if compliance.message_region(candidate) not in open_regions:
+            continue
+        if candidate.sequence_step and followups_today >= followup_cap:
+            fallback = fallback or candidate
+            continue
+        return candidate
+    return fallback
+
+
+def bounce_stats(now=None):
+    """(first emails really sent in the last 14 days, share of them that bounced)."""
+    now = now or timezone.now()
+    sent = OutreachMessage.objects.filter(status=OutreachMessage.Status.SENT, dry_run=False, parent__isnull=True,
+                                          sent_at__gte=now - timedelta(days=14))
+    total = sent.count()
+    return total, (sent.filter(bounced_at__isnull=False).count() / total if total else 0.0)
+
+
 def process_queue(now=None):
     """Send at most one approved message, if every limit allows it.
 
@@ -189,6 +213,9 @@ def process_queue(now=None):
     open_regions = [r for r in ('',) + compliance.REGIONS if in_send_window(now, r)]
     if not open_regions:
         return 'outside-send-window'
+    sample, rate = bounce_stats(now)
+    if sample >= settings.OUTREACH_BOUNCE_MIN_SAMPLE and rate > settings.OUTREACH_MAX_BOUNCE_RATE:
+        return f'paused-bounce-rate-{rate:.0%}'  # protect the domain: fix the lead quality, then it resumes itself
 
     with transaction.atomic():
         throttle, _ = SendThrottle.objects.select_for_update().get_or_create(
@@ -207,11 +234,11 @@ def process_queue(now=None):
             .filter(status=OutreachMessage.Status.QUEUED)
             .order_by('-priority', 'approved_at', 'id')
         )
-        message = None
-        for candidate in queue[:50]:
-            if compliance.message_region(candidate) in open_regions:
-                message = candidate
-                break
+        day_start = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+        followups_today = OutreachMessage.objects.filter(
+            status=OutreachMessage.Status.SENT, dry_run=False, parent__isnull=False, sent_at__gte=day_start).count()
+        followup_cap = max(1, int(playbook.daily_limit(now) * settings.OUTREACH_FOLLOWUP_MAX_SHARE))
+        message = choose_candidate(queue[:50], open_regions, followups_today, followup_cap)
         if message is None and queue.exists():
             return 'outside-send-window'
         if message is None:

@@ -76,12 +76,16 @@ class AutopilotTests(TestCase):
     def test_disabled(self):
         self.assertEqual(autopilot.run_autopilot(), 'disabled')
 
+    @override_settings(OUTREACH_AUTOPILOT_DRAFTS_PER_DAY=2)
+    @patch('outreach.budget.serpapi_ok', return_value=True)
+    @patch('outreach.budget.apify_ok', return_value=False)
     @patch('outreach.ai.write_drafts')
     @patch('leads.services.LeadGenerator')
-    def test_hunts_once_a_day_then_drafts(self, generator, write_drafts):
-        generator.return_value.generate_leads.return_value = [{'id': 1}]
+    def test_hunts_while_the_pool_is_low_then_drafts(self, generator, write_drafts, _apify, _serp):
+        generator.return_value.generate_leads.return_value = [{'id': 1, 'source': 'google-maps'}]
+        generator.return_value.phone_only_saved = 0
         now = PKT_MORNING
-        self.assertIn('hunted 1 new leads', autopilot.run_autopilot(now))
+        self.assertIn('hunted 1 new leads (serpapi, 0 phone-only)', autopilot.run_autopilot(now))
         self.assertEqual(generator.return_value.generate_leads.call_args.kwargs['owner'], self.user)
 
         good, other = self.lead('info@clinic.co.uk'), self.lead('team@smiles.co.uk')
@@ -93,8 +97,9 @@ class AutopilotTests(TestCase):
         self.assertEqual(autopilot.run_autopilot(now + timedelta(minutes=30)), 'drafted 2, skipped 0')
         drafted = {lead.email for call in write_drafts.call_args_list for lead in call.args[1]}
         self.assertEqual(drafted, {good.email, other.email})
-        self.assertEqual(autopilot.run_autopilot(now + timedelta(hours=1)), 'no-new-leads-to-draft')
-        generator.return_value.generate_leads.assert_called_once()
+        # the pool is empty again, so an hour later it hunts again (not before the hunt gap has passed)
+        self.assertIn('hunted 1 new leads', autopilot.run_autopilot(now + timedelta(hours=1)))
+        self.assertEqual(generator.return_value.generate_leads.call_count, 2)
 
     @patch('outreach.ai.write_drafts')
     @patch('outreach.autopilot._claim_hunt', return_value=False)
@@ -108,10 +113,9 @@ class AutopilotTests(TestCase):
     def test_waits_until_seven_pakistan_time(self):
         early = timezone.make_aware(datetime(2026, 11, 16, 1, 30), dt_timezone.utc)  # 06:30 PKT
         self.assertTrue(autopilot.run_autopilot(early).startswith('waiting-until-07:00'))
-        marker_free = autopilot._claim_hunt(early + timedelta(hours=1))  # 07:30 PKT
-        self.assertTrue(marker_free)
-        self.assertFalse(autopilot._claim_hunt(early + timedelta(hours=20)))  # still same PKT day
-        self.assertTrue(autopilot._claim_hunt(early + timedelta(days=1, hours=1)))  # next day 07:30
+        self.assertTrue(autopilot._claim_hunt(early + timedelta(hours=1)))  # 07:30 PKT
+        self.assertFalse(autopilot._claim_hunt(early + timedelta(hours=1, minutes=10)))  # inside the 25 minute gap
+        self.assertTrue(autopilot._claim_hunt(early + timedelta(hours=1, minutes=30)))  # gap passed
 
     @override_settings(OUTREACH_AUTOPILOT_OWNER='Boss@Example.com')
     def test_owner_created_like_google_sign_in(self):

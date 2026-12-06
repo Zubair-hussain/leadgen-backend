@@ -2,13 +2,14 @@ import os
 import re
 import logging
 import requests
-import json
 import dns.resolver
 import ipaddress
 import socket
 from functools import lru_cache
 from email_validator import validate_email, EmailNotValidError
+from concurrent.futures import ThreadPoolExecutor
 from django.db import IntegrityError
+from django.utils import timezone
 from urllib.parse import unquote, urljoin, urlparse
 from leadgen import gemini
 from .models import Lead
@@ -34,6 +35,7 @@ class EmailVerifier:
         'firstname', 'first.last', 'firstname.lastname', 'johndoe', 'john.doe', 'janedoe', 'jane.doe',
         'example', 'sample', 'test',
     }
+    FILE_TLDS = {'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'css', 'js', 'woff', 'woff2', 'ttf', 'pdf'}
     INVALID_EMAIL_PATTERNS = [
         r'noreply', r'no-reply', r'do-not-reply', r'support@twitter',
         r'privacy@', r'abuse@', r'postmaster@'
@@ -58,7 +60,8 @@ class EmailVerifier:
             return False
 
         local, domain = email.rsplit('@', 1)[0].lower(), email.split('@')[-1].lower()
-        if domain in EmailVerifier.INVALID_DOMAINS or local in EmailVerifier.PLACEHOLDER_LOCAL_PARTS:
+        if (domain in EmailVerifier.INVALID_DOMAINS or local in EmailVerifier.PLACEHOLDER_LOCAL_PARTS
+                or domain.rsplit('.', 1)[-1] in EmailVerifier.FILE_TLDS):
             return False
 
         for pattern in EmailVerifier.INVALID_EMAIL_PATTERNS:
@@ -89,6 +92,18 @@ class EmailVerifier:
             return EmailVerifier.domain_has_mx(domain)
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, Exception):
             return False
+
+    @staticmethod
+    def site_match(email, website):
+        """'site' when the address is on the business's own domain, 'freemail' for a personal mailbox
+        (gmail.com...) published on its site, '' for anyone else's address (a web designer, a template)."""
+        from django.conf import settings
+
+        domain = email.rsplit('@', 1)[-1].lower()
+        host = (urlparse(website if '//' in website else f'//{website}').hostname or '').lower().removeprefix('www.')
+        if host and (domain == host or host.endswith('.' + domain) or domain.endswith('.' + host)):
+            return 'site'
+        return 'freemail' if domain in {d.lower() for d in settings.OUTREACH_FREEMAIL_DOMAINS} else ''
 
     @staticmethod
     def is_valid_email(email):
@@ -402,6 +417,7 @@ class LeadGenerator:
         self.google_cx = os.getenv('GOOGLE_CX')
         self.apify_key = os.getenv('APIFY_API_KEY')
         self.gemini_key = os.getenv('GEMINI_API_KEY')
+        self.phone_only_saved = 0
         self.no_website = []  # Maps businesses with no website of their own: no email source, phone only
 
     def _extract_emails_from_text(self, text):
@@ -419,11 +435,19 @@ class LeadGenerator:
             emails.append(email)
         return emails
 
-    def _first_active_email(self, emails):
-        """Pick the first email with valid syntax and an active MX domain."""
-        for email in emails:
-            if EmailVerifier.is_valid_email(email):
-                return EmailVerifier.normalize_email(email)
+    def _first_active_email(self, emails, website=''):
+        """Pick the first email with valid syntax and an active MX domain.
+
+        Given the business's website, only an address on its own domain (best) or a personal mailbox published
+        on it is accepted: an address on someone else's domain (a web designer, a template) is not theirs.
+        """
+        valid = [EmailVerifier.normalize_email(e) for e in emails if EmailVerifier.is_valid_email(e)]
+        if not website:
+            return valid[0] if valid else ""
+        for wanted in ('site', 'freemail'):
+            for email in valid:
+                if EmailVerifier.site_match(email, website) == wanted:
+                    return email
         return ""
 
     def _normalize_url(self, url):
@@ -517,7 +541,7 @@ class LeadGenerator:
             checked.add(url)
 
             html = self._fetch_page(url)
-            active_email = self._first_active_email(self._extract_emails_from_text(html))
+            active_email = self._first_active_email(self._extract_emails_from_text(html), website)
             if active_email:
                 return active_email
 
@@ -546,56 +570,88 @@ class LeadGenerator:
 
         return ""
 
-    def search_google_maps(self, category, location):
-        """Search Google Maps via SerpAPI and enrich websites with active emails."""
+    def search_google_maps(self, category, location, pages=1):
+        """Search Google Maps via SerpAPI (more pages only while the monthly budget allows) and read each
+        business website for an email that belongs to it."""
         if not self.serpapi_key:
             logger.warning("SERPAPI_KEY is not configured; Google Maps search skipped")
             return []
+        from outreach import budget
 
+        found = []
         try:
             import serpapi
             client = serpapi.Client(api_key=self.serpapi_key)
-            params = {
-                "engine": "google_maps",
-                "q": f"{category} in {location}",
-                "type": "search",
-                "limit": 20
-            }
-            results = client.search(params)
-            local_results = results.get("local_results", [])
-
-            leads = []
-            for res in local_results[:20]:
-                website = res.get("website", "")
-                phone = res.get("phone", "")
-                if not website:
-                    self.no_website.append({'title': res.get('title', ''), 'phone': phone, 'link': '',
-                                            'address': res.get('address', ''), 'rating': res.get('rating'),
-                                            'reviews': res.get('reviews')})
-                    continue
-
-                try:
-                    email = self._extract_active_email_from_website(website)
-                except OSError as exc:  # one broken website must not lose the other results
-                    logger.warning("Could not read %s: %s", website, exc)
-                    continue
-                if not email:
-                    logger.debug(f"Skipping map result without active email: {res.get('title', website)}")
-                    continue
-
-                leads.append({
-                    "email": email,
-                    "phone": phone,
-                    "source": "google-maps",
-                    "category": category,
-                    "location": res.get("address", location),
-                    "link": website,
-                    "problem_statement": f"Local business: {res.get('title', '')}. May need services."
-                })
-            return leads
+            for page in range(max(1, pages)):
+                if page and not budget.serpapi_ok():
+                    break
+                params = {"engine": "google_maps", "q": f"{category} in {location}", "type": "search"}
+                if page:
+                    params["start"] = page * 20
+                batch = client.search(params).get("local_results", [])
+                found.extend(self._serp_place(item) for item in batch)
+                if len(batch) < 20:
+                    break
         except Exception:
             logger.exception("Google Maps search error")
-            return []
+        return self._leads_from_places(found, category, location, "google-maps")
+
+    @staticmethod
+    def _serp_place(res):
+        text = ' '.join(str(res.get(key) or '') for key in ('open_state', 'extensions', 'title')).lower()
+        return {'title': res.get('title', ''), 'phone': res.get('phone', ''), 'website': res.get('website', ''),
+                'address': res.get('address', ''), 'rating': res.get('rating'), 'reviews': res.get('reviews'),
+                'closed': 'permanently closed' in text, 'types': (res.get('types') or [])[:3], 'email': ''}
+
+    @staticmethod
+    def _apify_place(item):
+        phone = item.get('phone') or ''
+        emails = item.get('emails') or []
+        return {'title': item.get('title', ''), 'phone': phone[0] if isinstance(phone, list) and phone else phone,
+                'website': item.get('website') or '', 'address': item.get('address') or item.get('city') or '',
+                'rating': item.get('totalScore'), 'reviews': item.get('reviewsCount'),
+                'closed': bool(item.get('permanentlyClosed')), 'types': (item.get('categories') or [])[:3],
+                'email': item.get('email') or (emails[0] if emails else '')}
+
+    def _site_email(self, place):
+        """The business's own address: from the source if it gave one, else read from its website."""
+        site = place['website']
+        try:
+            email = self._first_active_email([place['email']], site) if place['email'] else ''
+            return email or self._extract_active_email_from_website(site)
+        except Exception as exc:  # one broken website must not lose the others
+            logger.warning("Could not read %s: %s", site, exc)
+            return ''
+
+    def _leads_from_places(self, places, category, location, source):
+        """Places -> lead dicts. Websites are read in parallel; no-website places are kept for phone follow-up."""
+        wanted = []
+        for place in places:
+            if place['closed']:
+                continue
+            if not place['website']:
+                self.no_website.append({'title': place['title'], 'phone': place['phone'], 'link': '',
+                                        'address': place['address'], 'rating': place['rating'],
+                                        'reviews': place['reviews']})
+                continue
+            if Lead.objects.filter(link=place['website']).exists():
+                continue  # already have this business
+            wanted.append(place)
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            emails = list(pool.map(self._site_email, wanted))
+        leads = []
+        for place, email in zip(wanted, emails):
+            if not email:
+                continue
+            leads.append({
+                "email": email, "phone": place['phone'], "source": source, "category": category,
+                "location": place['address'] or location, "link": place['website'],
+                "problem_statement": f"Local business: {place['title']}. May need services.",
+                "place": {'name': place['title'], 'rating': place['rating'], 'reviews': place['reviews'],
+                          'address': place['address'], 'website': place['website'], 'has_website': True,
+                          'types': place['types'], 'website_changed': False},
+            })
+        return leads
 
     def search_google_custom_search(self, category, niche, location, platform=None):
         """Search Google Custom Search API"""
@@ -659,7 +715,7 @@ class LeadGenerator:
             client = ApifyClient(self.apify_key)
             run_input = {
                 "searchStringsArray": [f"{category} in {location}"],
-                "maxCrawledPlaces": 10,
+                "maxCrawledPlaces": int(os.getenv("OUTREACH_APIFY_PLACES", "30")),
             }
 
             logger.info(f"[Apify] Starting crawler for '{category}' in '{location}'")
@@ -677,39 +733,13 @@ class LeadGenerator:
                 logger.warning(f"[Apify] Unexpected run status '{run_status}', falling back to SerpAPI")
                 return self.search_google_maps(category, location)
 
-            leads = []
             dataset_id = run.get("defaultDatasetId")
             if not dataset_id:
                 logger.warning("[Apify] No dataset ID returned, falling back to SerpAPI")
                 return self.search_google_maps(category, location)
 
-            for item in client.dataset(dataset_id).iterate_items():
-                email = item.get("email") or item.get("emails", [None])
-                if isinstance(email, list):
-                    email = email[0] if email else None
-
-                phone = item.get("phone") or ""
-                if isinstance(phone, list):
-                    phone = phone[0] if phone else ""
-
-                website = item.get("website") or item.get("url") or item.get("placeUrl", "")
-                email = self._first_active_email([email]) if email else ""
-                if not email:
-                    email = self._extract_active_email_from_website(website)
-                if not email:
-                    logger.debug(f"[Apify] Skipping result without active email: {item.get('title', website)}")
-                    continue
-
-                leads.append({
-                    "email": email,
-                    "phone": phone,
-                    "source": "apify-maps",
-                    "category": category,
-                    "location": item.get("address") or item.get("city") or location,
-                    "link": website,
-                    "problem_statement": f"Business: {item.get('title', 'Unknown')}. Rating: {item.get('totalScore', 'N/A')}."
-                })
-
+            places = [self._apify_place(item) for item in client.dataset(dataset_id).iterate_items()]
+            leads = self._leads_from_places(places, category, location, "apify-maps")
             logger.info(f"[Apify] Extracted {len(leads)} leads from dataset")
             if not leads:
                 logger.info("[Apify] No leads found, falling back to SerpAPI")
@@ -764,7 +794,7 @@ class LeadGenerator:
             return leads_batch
 
     def generate_leads(self, category, platforms, niche=None, target_location=None,
-                       is_professional=False, owner=None):
+                       is_professional=False, owner=None, use_ai_filter=True, serp_pages=1):
         """Main lead generation method.
         
         API Priority:
@@ -817,14 +847,14 @@ class LeadGenerator:
             else:
                 # 1) Primary Priority fallback for Maps: SerpAPI
                 logger.info("[LeadGen] Google Maps → SERPAPI (Primary priority, Standard mode)")
-                results = self.search_google_maps(category, target_location)
+                results = self.search_google_maps(category, target_location, pages=serp_pages)
             logger.info(f"[LeadGen] google-maps → {len(results)} leads")
             leads_to_save.extend(results)
 
         logger.info(f"[LeadGen] Total raw leads before dedup/save/AI: {len(leads_to_save)}")
         
         # 4) Last Priority: Gemini AI Validation
-        if leads_to_save:
+        if leads_to_save and use_ai_filter:
             logger.info("[LeadGen] Last: Running Gemini AI validation on leads...")
             leads_to_save = self.filter_leads_with_ai(leads_to_save, category, niche, target_location)
             logger.info(f"[LeadGen] Total leads after AI filter: {len(leads_to_save)}")
@@ -855,6 +885,7 @@ class LeadGenerator:
                                   "No email found, so contact by phone.",
                 is_verified=False)
             saved += 1
+        self.phone_only_saved = saved
         return saved
 
     def _search_platform(self, category, platform, niche, location):
@@ -967,6 +998,11 @@ class LeadGenerator:
                 if not created:
                     logger.debug(f"Lead with email {email} already exists. Skipping.")
                     continue
+                if lead.get('place'):
+                    from outreach.models import LeadResearch
+                    LeadResearch.objects.update_or_create(
+                        lead=lead_obj, defaults={'status': 'ok', 'data': lead['place'], 'note': '',
+                                                 'checked_at': timezone.now()})
                 saved_leads.append({
                     "id": lead_obj.id,
                     "email": lead_obj.email,

@@ -152,6 +152,9 @@ def _same_site(email, link):
     return domain == host or host.endswith('.' + domain) or domain.endswith('.' + host) or compliance.is_freemail(email)
 
 
+same_site = _same_site
+
+
 def _pages(generator, link):
     """(url, html) for the home page and up to three about/team/contact pages on the same site."""
     from bs4 import BeautifulSoup

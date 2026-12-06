@@ -59,11 +59,11 @@ class OwnershipProofTests(TestCase):
     def test_confirmed_owners_are_drafted_before_everyone_else(self):
         Lead.objects.create(owner=self.user, email='info@bigshop.com', source='google-maps', country='US',
                             link='https://bigshop.com', is_verified=True)
-        Lead.objects.create(owner=self.user, email='b@wixsite-owner.com', source='google-maps', country='US',
+        Lead.objects.create(owner=self.user, email='b@b.wixsite.com', source='google-maps', country='US',
                             link='https://b.wixsite.com/x', is_verified=True)
         with override_settings(OUTREACH_AUTOPILOT_OWNER='u'):
             order = [lead.email for lead in autopilot.draftable_leads(self.user, 5)]
-        self.assertEqual(order, ['joe.plumbing@gmail.com', 'b@wixsite-owner.com', 'info@bigshop.com'])
+        self.assertEqual(order, ['joe.plumbing@gmail.com', 'b@b.wixsite.com', 'info@bigshop.com'])
 
     def test_a_proven_owner_outranks_an_unproven_gmail_when_sending(self):
         other = Lead.objects.create(owner=self.user, email='x@gmail.com', source='google-maps', country='US',

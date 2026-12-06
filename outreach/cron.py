@@ -61,8 +61,8 @@ def pipeline_status():
 
     from leads.models import Lead
 
-    from . import services
-    from .models import LeadAudit, LeadEnrichment, OutreachBatch, OutreachMessage, SendThrottle
+    from . import autopilot, budget, playbook, services
+    from .models import HuntLog, LeadAudit, LeadEnrichment, OutreachBatch, OutreachMessage, SendThrottle
 
     def tally(queryset, field):
         return {row[field]: row['n'] for row in queryset.values(field).annotate(n=Count('pk'))}
@@ -88,6 +88,11 @@ def pipeline_status():
         'held_reasons': tally(OutreachMessage.objects.filter(status='draft').exclude(hold_reason=''), 'hold_reason'),
         'audits': LeadAudit.objects.count(),
         'enriched': LeadEnrichment.objects.count(),
+        'daily_limit_today': playbook.daily_limit(now),
+        'bounce': dict(zip(('sample', 'rate'), (lambda stats: (stats[0], round(stats[1], 3)))(services.bounce_stats(now)))),
+        'hunts_today': HuntLog.objects.filter(created_at__gte=autopilot.day_start(now)).count(),
+        'last_hunts': [f"{h.category} in {h.location}: {h.saved} via {h.source}" for h in HuntLog.objects.all()[:5]],
+        'budget': budget.snapshot(),
         'owners_named': LeadEnrichment.objects.exclude(contact_name='').count(),
         'sent_today': services.sent_counts(now)['today'],
         'next_send_at': throttle.next_send_at.isoformat() if throttle else None,

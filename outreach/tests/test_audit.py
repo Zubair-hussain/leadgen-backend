@@ -222,7 +222,7 @@ class TargetingAndNoWebsiteTests(TestCase):
 
     def test_free_builder_sites_are_drafted_first(self):
         make_lead(self.user, link='https://shop.com', email='info@shop.com')
-        make_lead(self.user, link='https://joe.wixsite.com/home', email='joe@joesplumbing.com')
+        make_lead(self.user, link='https://joe.wixsite.com/home', email='joe@joe.wixsite.com')
         order = [lead.link for lead in autopilot.draftable_leads(self.user, 5)]
         self.assertEqual(order[0], 'https://joe.wixsite.com/home')
 

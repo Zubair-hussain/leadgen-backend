@@ -317,6 +317,29 @@ OUTREACH_AUTOPILOT_OWNER = os.getenv('OUTREACH_AUTOPILOT_OWNER', '')  # username
 OUTREACH_AUTOPILOT_TARGETS = os.getenv('OUTREACH_AUTOPILOT_TARGETS', '')
 OUTREACH_AUTOPILOT_PLATFORMS = env_list('OUTREACH_AUTOPILOT_PLATFORMS', 'google-maps')
 OUTREACH_AUTOPILOT_DRAFTS_PER_DAY = int(os.getenv('OUTREACH_AUTOPILOT_DRAFTS_PER_DAY', '15'))
+# --- lead supply: several hunts a day over a niche x city grid, only while the pool of unwritten leads is low ---
+OUTREACH_AUTOPILOT_NICHES = env_list(
+    'OUTREACH_AUTOPILOT_NICHES',
+    'plumbers,electricians,dentists,hair salons,barber shops,auto repair shops,roofing contractors,landscapers,'
+    'house cleaning services,accountants,chiropractors,veterinarians,personal trainers,photographers,florists,bakeries')
+OUTREACH_AUTOPILOT_CITIES = env_list(
+    'OUTREACH_AUTOPILOT_CITIES',
+    'Austin TX,Dallas TX,Houston TX,Denver CO,Phoenix AZ,Atlanta GA,Charlotte NC,Nashville TN,Tampa FL,Columbus OH,'
+    'Manchester UK,Leeds UK,Birmingham UK,Melbourne VIC,Brisbane QLD,Perth WA')
+OUTREACH_AUTOPILOT_LEADS_PER_DAY = int(os.getenv('OUTREACH_AUTOPILOT_LEADS_PER_DAY', '24'))
+OUTREACH_AUTOPILOT_HUNTS_PER_DAY = int(os.getenv('OUTREACH_AUTOPILOT_HUNTS_PER_DAY', '5'))
+OUTREACH_AUTOPILOT_HUNT_GAP_MINUTES = int(os.getenv('OUTREACH_AUTOPILOT_HUNT_GAP_MINUTES', '25'))
+OUTREACH_AUTOPILOT_APIFY = env_bool('OUTREACH_AUTOPILOT_APIFY', True)  # Apify first, SerpAPI as top-up
+OUTREACH_SERP_PAGES = int(os.getenv('OUTREACH_SERP_PAGES', '2'))  # Google Maps pages (20 results each) per SerpAPI hunt
+APIFY_API_KEY = os.getenv('APIFY_API_KEY', '')
+# Never spend the last of a paid allowance: hunts stop when less than this is left.
+OUTREACH_SERPAPI_RESERVE = int(os.getenv('OUTREACH_SERPAPI_RESERVE', '20'))
+OUTREACH_APIFY_RESERVE_USD = float(os.getenv('OUTREACH_APIFY_RESERVE_USD', '0.3'))
+# --- 20 emails a day safely ---
+OUTREACH_WARMUP_FROM = os.getenv('OUTREACH_WARMUP_FROM', '')  # ISO date the daily ramp counts from (raised volume)
+OUTREACH_FOLLOWUP_MAX_SHARE = float(os.getenv('OUTREACH_FOLLOWUP_MAX_SHARE', '0.3'))  # follow-ups never crowd out new leads
+OUTREACH_MAX_BOUNCE_RATE = float(os.getenv('OUTREACH_MAX_BOUNCE_RATE', '0.08'))  # sending pauses above this (14 days)
+OUTREACH_BOUNCE_MIN_SAMPLE = int(os.getenv('OUTREACH_BOUNCE_MIN_SAMPLE', '25'))
 OUTREACH_AUTOPILOT_DRAFTS_PER_RUN = int(os.getenv('OUTREACH_AUTOPILOT_DRAFTS_PER_RUN', '2'))
 # The daily routine (hunt, then drafts) starts at this hour in this time zone. Default 07:00 Pakistan time.
 OUTREACH_AUTOPILOT_TIMEZONE = os.getenv('OUTREACH_AUTOPILOT_TIMEZONE', 'Asia/Karachi')
