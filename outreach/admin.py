@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import LeadAudit, LeadEnrichment, OutreachMessage, SendThrottle, Suppression
+from .models import HuntLog, LeadAudit, LeadEnrichment, OutreachMessage, SendThrottle, Suppression
 
 
 @admin.register(OutreachMessage)
@@ -19,6 +19,12 @@ class SuppressionAdmin(admin.ModelAdmin):
 
 
 admin.site.register(SendThrottle)
+
+
+@admin.register(HuntLog)
+class HuntLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'category', 'location', 'source', 'saved', 'phone_only')
+    list_filter = ('source',)
 
 
 @admin.register(LeadEnrichment)

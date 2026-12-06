@@ -75,6 +75,25 @@ class LeadAudit(models.Model):
         return f"{self.lead_id}: {self.kind} {self.data.get('score', '?')}/100"
 
 
+class HuntLog(models.Model):
+    """One lead search the autopilot ran: what it searched, where, with which source, and what came out."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='hunt_logs')
+    category = models.CharField(max_length=100)
+    location = models.CharField(max_length=255)
+    source = models.CharField(max_length=20, help_text="apify or serpapi")
+    saved = models.PositiveIntegerField(default=0, help_text="New leads with a real, usable email")
+    phone_only = models.PositiveIntegerField(default=0, help_text="Businesses with no website (no email exists)")
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.category} in {self.location} via {self.source}: {self.saved} leads"
+
+
 class LeadEnrichment(models.Model):
     """Who to write to and where, read from the business's OWN website (never bought, guessed or scraped from
     social networks): the owner or decision maker's name and the best published address."""
