@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#ffffff;">Confirm to start the weekly report. Nothing is sent until you do.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;">
+  <tr>
+    <td align="center" style="padding:0 0 28px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+        <tr>
+          <td bgcolor="{{ colors.black }}" style="background-color:{{ colors.black }};background-image:linear-gradient(180deg,{{ colors.ink2 }} 0%,{{ colors.black }} 100%);border-bottom:2px solid {{ colors.blue }};padding:18px 24px;font-family:{{ colors.font }};">
+            <span style="display:inline-block;width:38px;height:38px;border-radius:9px;background:{{ colors.black }};border:1px solid {{ colors.track }};vertical-align:middle;text-align:center;"><span style="display:inline-block;width:19px;height:19px;border-radius:12px;border:3px solid {{ colors.blue }};margin-top:6px;color:#ffffff;font-size:12px;line-height:19px;font-weight:700;">&#10003;</span></span>
+            <span style="vertical-align:middle;padding-left:10px;font-size:19px;font-weight:600;letter-spacing:-0.3px;color:#ffffff;">{{ brand }}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:26px 24px 8px 24px;font-family:{{ colors.font }};font-size:15px;line-height:1.6;color:{{ colors.ink }};">
+            <p style="margin:0 0 16px 0;">Hi {{ recipient }},</p>
+            <p style="margin:0 0 20px 0;">{{ ask }}</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px 0;"><tr>
+              <td bgcolor="{{ colors.blue_btn }}" style="background-color:{{ colors.blue_btn }};border-radius:980px;">
+                <a href="{{ confirm_url }}" style="display:inline-block;padding:13px 26px;font-family:{{ colors.font }};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;">Confirm the weekly report</a>
+              </td>
+            </tr></table>
+            <p style="margin:0 0 20px 0;">{{ ignore_line }}</p>
+            <p style="margin:0;">{{ signoff }}<br><span style="color:{{ colors.muted }};">{{ signoff_title }}</span></p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 24px 0 24px;font-family:{{ colors.font }};font-size:11.5px;line-height:1.6;color:{{ colors.muted }};">
+            <div style="border-top:1px solid {{ colors.line }};padding-top:14px;">
+              Sent by {{ sender_name }}. {{ sender_address }}<br>
+              If the button does not work, copy this link into your browser: {{ confirm_url }}
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

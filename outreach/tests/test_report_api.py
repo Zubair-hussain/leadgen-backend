@@ -31,6 +31,7 @@ class ReportSubscriberApiTests(TestCase):
         self.assertEqual(added.status_code, 201)
         self.assertEqual(added.json()['email'], 'owner@shop.com')
         self.assertTrue(added.json()['created'])
+        self.assertFalse(added.json()['confirmed'])  # a sign-up must confirm before any report
         listing = self.client.get(URL, **AUTH).json()['subscribers']
         self.assertEqual([(s['email'], s['active']) for s in listing], [('owner@shop.com', True)])
         stopped = self.post({'email': 'owner@shop.com', 'site': 'https://shop.com', 'active': False})

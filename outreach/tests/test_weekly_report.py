@@ -23,7 +23,8 @@ REPORT = {'REPORT_RESEND_API_KEY': 're_report_key', 'REPORT_FROM_EMAIL': 'report
 
 def make_sub(email='owner@shop.com', site='https://shop.com/', **extra):
     user = get_user_model().objects.get_or_create(username='u', defaults={'email': 'u@example.com'})[0]
-    fields = {'contact_name': 'Joe Smith', 'business_name': 'Joes Plumbing'}
+    fields = {'contact_name': 'Joe Smith', 'business_name': 'Joes Plumbing',
+              'confirmed_at': MONDAY_10 - timedelta(days=30)}
     fields.update(extra)
     return ReportSubscriber.objects.create(owner=user, email=email, website_url=site, **fields)
 
@@ -277,11 +278,11 @@ class UnsubscribeTests(TestCase):
         self.assertContains(self.client.get(self.path), 'Unsubscribe</button>')
         self.sub.refresh_from_db()
         self.assertTrue(self.sub.is_active)
-        self.assertContains(self.client.post(self.path), 'You are unsubscribed.')
+        self.assertContains(self.client.post(self.path), 'will not get any more weekly reports')
         self.sub.refresh_from_db()
         self.assertFalse(self.sub.is_active)
         self.assertIsNotNone(self.sub.unsubscribed_at)
-        self.assertContains(self.client.get(self.path), 'You are unsubscribed.')
+        self.assertContains(self.client.get(self.path), 'will not get any more weekly reports')
         self.assertEqual(report_mail.send_due(MONDAY_10), 'no-subscribers')
 
     def test_a_forged_link_is_refused(self):

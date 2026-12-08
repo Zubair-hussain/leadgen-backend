@@ -139,7 +139,12 @@ their website, with a branded PDF attached. It runs by itself from the scheduler
 - **Who gets it:** only people you add, through `POST /api/outreach/report-subscribers/` (same bearer secret as the
   scheduler): `{"email": "owner@shop.com", "site": "https://shop.com", "name": "Joe Smith", "business": "Joes Plumbing"}`.
   `{"active": false}` stops it. Nobody can sign someone else up, and every email has a one-click unsubscribe.
-- **When:** a new subscriber's first report goes out within working hours; after that, Monday from 09:00 UTC
+- **Double opt-in:** sign-ups from the public form (the `weekly/` Netlify backend in the Sightline project posts here
+  with the same bearer key) get **one confirmation email** (Sightline look, a blue "Confirm the weekly report" button)
+  and **no report is sent until the address owner clicks it**. Opening the link only shows a button, so email link
+  scanners confirm nothing. A repeat sign-up cannot send a second confirmation within 6 hours. Only you can vouch for
+  an address, with `"confirmed": true` in the request.
+- **When:** after confirming, a new subscriber's first report goes out within working hours; after that, Monday from 09:00 UTC
   (`REPORT_SEND_WEEKDAY`, `REPORT_SEND_HOUR`, `REPORT_SEND_TIMEZONE`).
 - **What:** a fresh read-only check (security, SEO, mobile, speed), then an email saying the score, what is new, what
   was fixed and what to do first, with a 5-20 KB PDF: website name on page one, score ring, every finding with its

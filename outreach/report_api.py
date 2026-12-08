@@ -11,12 +11,13 @@ import json
 from urllib.parse import urlparse
 
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from leads.services import EmailVerifier
 
-from . import audit, autopilot, cron
+from . import audit, autopilot, cron, report_mail
 from .models import ReportSubscriber
 
 
@@ -27,7 +28,7 @@ def _public_site(url):
 
 def _row(sub):
     return {'id': sub.pk, 'email': sub.email, 'site': sub.website_url, 'name': sub.contact_name,
-            'business': sub.business_name, 'active': sub.is_active,
+            'business': sub.business_name, 'active': sub.is_active, 'confirmed': sub.confirmed_at is not None,
             'last_sent_at': sub.last_sent_at.isoformat() if sub.last_sent_at else None,
             'last_score': sub.last_score, 'last_status': sub.last_status}
 
@@ -56,15 +57,22 @@ def subscribers(request):
     if owner is None:
         return JsonResponse({'error': 'OUTREACH_AUTOPILOT_OWNER is not set.'}, status=503)
     active = bool(body.get('active', True))
+    # Only you can vouch for an address ("confirmed": true). Anything else, such as the public sign-up form, gets
+    # one confirmation email first, and no report is sent until the owner of the address clicks it.
+    vouched = body.get('confirmed') is True
     sub, created = ReportSubscriber.objects.get_or_create(
         email=email, website_url=site,
         defaults={'owner': owner, 'contact_name': str(body.get('name', ''))[:120],
-                  'business_name': str(body.get('business', ''))[:160], 'is_active': active})
+                  'business_name': str(body.get('business', ''))[:160], 'is_active': active,
+                  'confirmed_at': timezone.now() if vouched else None})
     if not created:
         sub.is_active = active
         sub.unsubscribed_at = None if active else sub.unsubscribed_at
         for field, key in (('contact_name', 'name'), ('business_name', 'business')):
             if key in body:
                 setattr(sub, field, str(body[key])[:160])
+        if vouched and sub.confirmed_at is None:
+            sub.confirmed_at = timezone.now()
         sub.save()
-    return JsonResponse({**_row(sub), 'created': created}, status=201 if created else 200)
+    confirmation = report_mail.send_confirmation(sub) if sub.is_active and sub.confirmed_at is None else 'not-needed'
+    return JsonResponse({**_row(sub), 'created': created, 'confirmation': confirmation}, status=201 if created else 200)

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import audit_page, cron, report_api, report_unsubscribe, review, unsubscribe, views, webhooks
+from . import audit_page, cron, report_api, report_pages, review, unsubscribe, views, webhooks
 
 urlpatterns = [
     path('cron/tick/', cron.tick, name='outreach-cron-tick'),
@@ -8,8 +8,8 @@ urlpatterns = [
     path('cron/status/', cron.status, name='outreach-cron-status'),
     path('audit/<str:token>/', audit_page.audit_report, name='outreach-audit'),
     path('report-subscribers/', report_api.subscribers, name='outreach-report-subscribers'),
-    path('report-unsubscribe/<str:token>/', report_unsubscribe.report_unsubscribe,
-         name='outreach-report-unsubscribe'),
+    path('report-confirm/<str:token>/', report_pages.report_confirm, name='outreach-report-confirm'),
+    path('report-unsubscribe/<str:token>/', report_pages.report_unsubscribe, name='outreach-report-unsubscribe'),
     path('unsubscribe/<str:token>/', unsubscribe.unsubscribe_view, name='outreach-unsubscribe'),
     path('webhooks/resend/', webhooks.resend_webhook, name='outreach-resend-webhook'),
     path('status/', views.OutreachStatusView.as_view(), name='outreach-status'),
