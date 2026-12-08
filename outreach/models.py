@@ -75,6 +75,32 @@ class LeadAudit(models.Model):
         return f"{self.lead_id}: {self.kind} {self.data.get('score', '?')}/100"
 
 
+class ReportSubscriber(models.Model):
+    """Someone who receives the weekly website report (with a PDF) for one website. Added by you, never by the
+    public: every address here has agreed to receive it, and every email carries a one-click unsubscribe."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='report_subscribers')
+    email = models.EmailField()
+    contact_name = models.CharField(max_length=120, blank=True)
+    website_url = models.URLField(max_length=300)
+    business_name = models.CharField(max_length=160, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    last_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    last_open_ids = models.JSONField(default=list, blank=True, help_text="Checks that were failing last week")
+    last_status = models.CharField(max_length=200, blank=True)
+    unsubscribed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['email', 'website_url'], name='unique_report_subscription')]
+
+    def __str__(self):
+        return f"{self.email} <- {self.website_url}"
+
+
 class HuntLog(models.Model):
     """One lead search the autopilot ran: what it searched, where, with which source, and what came out."""
 

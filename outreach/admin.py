@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import HuntLog, LeadAudit, LeadEnrichment, OutreachMessage, SendThrottle, Suppression
+from .models import (HuntLog, LeadAudit, LeadEnrichment, OutreachMessage, ReportSubscriber, SendThrottle,
+                     Suppression)
 
 
 @admin.register(OutreachMessage)
@@ -19,6 +20,14 @@ class SuppressionAdmin(admin.ModelAdmin):
 
 
 admin.site.register(SendThrottle)
+
+
+@admin.register(ReportSubscriber)
+class ReportSubscriberAdmin(admin.ModelAdmin):
+    list_display = ('email', 'website_url', 'business_name', 'is_active', 'last_sent_at', 'last_score', 'last_status')
+    list_filter = ('is_active',)
+    search_fields = ('email', 'website_url', 'business_name')
+    readonly_fields = ('last_sent_at', 'last_attempt_at', 'last_score', 'last_open_ids', 'last_status', 'unsubscribed_at')
 
 
 @admin.register(HuntLog)

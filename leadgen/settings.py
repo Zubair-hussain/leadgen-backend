@@ -303,6 +303,18 @@ OUTREACH_BATCH_REVIEW = env_bool('OUTREACH_BATCH_REVIEW', True)
 # Sunday report lists everything that was sent or held back (with a review link for the held ones).
 OUTREACH_REVIEW_EMAILS = env_bool('OUTREACH_REVIEW_EMAILS', True)
 # Read each business's own website for the owner's name and best published address before drafting.
+# --- weekly website report with a PDF, sent from its own sender (report@sightaud.com) ---
+REPORT_RESEND_API_KEY = os.getenv('REPORT_RESEND_API_KEY', '')
+REPORT_FROM_EMAIL = os.getenv('REPORT_FROM_EMAIL', 'report@sightaud.com')
+REPORT_FROM_NAME = os.getenv('REPORT_FROM_NAME', 'SightAud')
+REPORT_REPLY_TO = os.getenv('REPORT_REPLY_TO', 'thezubairh@gmail.com')  # no inbox on the sender: replies go here
+REPORT_BRAND = os.getenv('REPORT_BRAND', 'SightAud')
+REPORT_SIGNOFF = os.getenv('REPORT_SIGNOFF', 'Zubair Hussain')
+REPORT_DRY_RUN = env_bool('REPORT_DRY_RUN', True)  # True: build the PDF and email but send nothing
+REPORT_SEND_WEEKDAY = int(os.getenv('REPORT_SEND_WEEKDAY', '0'))  # 0 = Monday
+REPORT_SEND_HOUR = int(os.getenv('REPORT_SEND_HOUR', '9'))
+REPORT_SEND_TIMEZONE = os.getenv('REPORT_SEND_TIMEZONE', 'UTC')
+REPORT_PER_RUN = int(os.getenv('REPORT_PER_RUN', '3'))  # reports built and sent per scheduler call
 OUTREACH_CONTACT_SEARCH = env_bool('OUTREACH_CONTACT_SEARCH', True)
 OUTREACH_BATCH_QUIET_SECONDS = int(os.getenv('OUTREACH_BATCH_QUIET_SECONDS', '120'))
 OUTREACH_BATCH_MAX = int(os.getenv('OUTREACH_BATCH_MAX', '100'))
