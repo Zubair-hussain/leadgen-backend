@@ -15,6 +15,7 @@ class CronTickTests(TestCase):
     def test_unconfigured_secret_is_refused(self):
         self.assertEqual(self.client.post(self.url, HTTP_AUTHORIZATION='Bearer ').status_code, 503)
 
+    @patch('outreach.cron.send_client_reports', return_value='no-subscribers')
     @patch('outreach.cron.weekly_report', return_value='not-due')
     @patch('outreach.cron.schedule_followups', return_value='followups-ok')
     @patch('outreach.cron.process_batches', return_value='batches-ok')
@@ -23,7 +24,8 @@ class CronTickTests(TestCase):
         response = self.client.post(self.url, HTTP_AUTHORIZATION='Bearer s3cret')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'queue': 'queue-empty', 'batches': 'batches-ok',
-                                           'followups': 'followups-ok', 'report': 'not-due'})
+                                           'followups': 'followups-ok', 'report': 'not-due',
+                                           'client_reports': 'no-subscribers'})
 
     @patch('outreach.cron.run_autopilot', return_value='drafted 2, skipped 0')
     def test_autopilot_endpoint(self, *_):
@@ -32,6 +34,7 @@ class CronTickTests(TestCase):
         data = self.client.post(url, HTTP_AUTHORIZATION='Bearer s3cret').json()
         self.assertEqual(data, {'autopilot': 'drafted 2, skipped 0'})
 
+    @patch('outreach.cron.send_client_reports', return_value='no-subscribers')
     @patch('outreach.cron.weekly_report', return_value='not-due')
     @patch('outreach.cron.schedule_followups', return_value='ok')
     @patch('outreach.cron.process_batches', side_effect=RuntimeError('boom'))

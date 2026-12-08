@@ -30,6 +30,7 @@ someone replies, and emails you a report every Sunday.
 - [What it does](#what-it-does)
 - [A day in the life](#a-day-in-the-life)
 - [System architecture](#system-architecture)
+- [Weekly website report (SightAud)](#weekly-website-report-sightaud)
 - [Inbox, not spam](#inbox-not-spam)
 - [The law, per country](#the-law-per-country)
 - [Security and reverse engineering](#security-and-reverse-engineering)
@@ -129,6 +130,28 @@ stateDiagram-v2
     sending --> failed: provider refused
     sent --> [*]: reply / bounce / opt-out stops the thread
 ```
+
+## Weekly website report (SightAud)
+
+A second, separate sender (`report@sightaud.com`, its own Resend key) emails each **subscriber** a weekly check of
+their website, with a branded PDF attached. It runs by itself from the scheduler, never by hand.
+
+- **Who gets it:** only people you add, through `POST /api/outreach/report-subscribers/` (same bearer secret as the
+  scheduler): `{"email": "owner@shop.com", "site": "https://shop.com", "name": "Joe Smith", "business": "Joes Plumbing"}`.
+  `{"active": false}` stops it. Nobody can sign someone else up, and every email has a one-click unsubscribe.
+- **When:** a new subscriber's first report goes out within working hours; after that, Monday from 09:00 UTC
+  (`REPORT_SEND_WEEKDAY`, `REPORT_SEND_HOUR`, `REPORT_SEND_TIMEZONE`).
+- **What:** a fresh read-only check (security, SEO, mobile, speed), then an email saying the score, what is new, what
+  was fixed and what to do first, with a 5-20 KB PDF: website name on page one, score ring, every finding with its
+  evidence and a command to verify it. Wording lives in one block at the top of `outreach/report_mail.py`.
+- **Replies** go to `REPORT_REPLY_TO` (the sender has no inbox). `REPORT_DRY_RUN=True` builds everything and sends nothing.
+- **Preview or test:** `python manage.py send_weekly_reports --site https://example.com --pdf-out report.pdf`, or
+  `--to you@gmail.com` to send one real test from the report sender.
+- **Spam protection:** DKIM and SPF verified, open and click tracking off, plain-text twin, `List-Unsubscribe` +
+  one-click, small attachment, humanized plain wording, one email per subscriber a week, a compare-and-set so two
+  scheduler calls can never send twice. **Add a DMARC record** for the sending domain:
+  `_dmarc.sightaud.com  TXT  "v=DMARC1; p=none; rua=mailto:you@gmail.com; adkim=r; aspf=r"`, and move to
+  `p=quarantine` after a few clean weeks.
 
 ## Inbox, not spam
 
@@ -234,6 +257,11 @@ Every push to `main` deploys automatically.
 | `OUTREACH_AUTOPILOT_APIFY` / `OUTREACH_APIFY_PLACES` / `OUTREACH_SERP_PAGES` | `True` / `30` / `2` | Apify first, places per Apify run, Google Maps pages per SerpAPI hunt |
 | `OUTREACH_SERPAPI_RESERVE` / `OUTREACH_APIFY_RESERVE_USD` | `20` / `0.3` | hunts stop before the last of a paid allowance is spent |
 | `OUTREACH_CONTACT_SEARCH` | `True` | read each lead's own website for the owner's name and best published address before drafting |
+| `REPORT_RESEND_API_KEY` | `re_...` | the report sender's own Resend key (secret) |
+| `REPORT_FROM_EMAIL` / `REPORT_FROM_NAME` / `REPORT_REPLY_TO` | `report@sightaud.com` / `SightAud` / `you@gmail.com` | report sender and where replies go |
+| `REPORT_DRY_RUN` | `True` | `True`: build the PDF and email but send nothing. Set `False` to go live |
+| `REPORT_SEND_WEEKDAY` / `REPORT_SEND_HOUR` / `REPORT_SEND_TIMEZONE` / `REPORT_PER_RUN` | `0` / `9` / `UTC` / `3` | Monday 09:00 UTC, at most 3 reports per scheduler call |
+| `REPORT_BRAND` / `REPORT_SIGNOFF` | `SightAud` / `Zubair Hussain` | name in the header and the sign-off |
 | `OUTREACH_PUBLIC_URL` | `https://check.yourdomain.com` | address used in email links; a custom domain looks better to spam filters than `*.vercel.app` |
 | `OUTREACH_PACKAGES` | `[{"name":"Starter","tag":"...","items":["..."],"price":"$300"}]` | replaces the default packages (no prices unless you set them) |
 | `OUTREACH_SEND_TIMEZONE` | *(empty)* | set e.g. `Asia/Karachi` to use one clock for everyone |

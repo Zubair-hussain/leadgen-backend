@@ -41,3 +41,4 @@ django-ratelimit==4.1.0
 
 # Authentication
 firebase-admin==7.1.0
+reportlab==4.5.1

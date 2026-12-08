@@ -15,9 +15,9 @@ def reply_to_address():
     return settings.OUTREACH_REPLY_TO.strip() or settings.OUTREACH_FROM_EMAIL
 
 
-def list_unsubscribe_header(unsubscribe_url=''):
+def list_unsubscribe_header(unsubscribe_url='', mailto_address=''):
     """RFC 2369/8058: the https one-click link first (Gmail/Outlook button), mailto as a fallback."""
-    mailto = f'<mailto:{reply_to_address()}?subject=unsubscribe>'
+    mailto = f'<mailto:{mailto_address or reply_to_address()}?subject=unsubscribe>'
     return f'<{unsubscribe_url}>, {mailto}' if unsubscribe_url else mailto
 
 

@@ -18,6 +18,7 @@ from .autopilot import run_autopilot
 from .batches import process_batches
 from .followups import schedule_followups
 from .report import weekly_report
+from .report_mail import send_due as send_client_reports
 from .services import process_queue
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,9 @@ def _authorised(request):
         return None
     header = request.headers.get('Authorization', '')
     return hmac.compare_digest(header.encode(), f'Bearer {secret}'.encode())
+
+
+authorised = _authorised  # shared with the other secret-protected endpoints
 
 
 def _run(request, jobs):
@@ -51,7 +55,8 @@ def _run(request, jobs):
 @require_http_methods(['GET', 'POST'])
 def tick(request):
     return _run(request, (('queue', process_queue), ('batches', process_batches),
-                          ('followups', schedule_followups), ('report', weekly_report)))
+                          ('followups', schedule_followups), ('report', weekly_report),
+                          ('client_reports', send_client_reports)))
 
 
 def pipeline_status():

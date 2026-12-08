@@ -25,23 +25,27 @@ def is_configured():
     return bool(settings.RESEND_API_KEY and settings.OUTREACH_FROM_EMAIL)
 
 
-def _from_header():
-    name, email = settings.OUTREACH_FROM_NAME, settings.OUTREACH_FROM_EMAIL
+def _from_header(name=None, email=None):
+    name = settings.OUTREACH_FROM_NAME if name is None else name
+    email = email or settings.OUTREACH_FROM_EMAIL
     return f'{name} <{email}>' if name else email
 
 
 def build_payload(to_email, subject, body, list_unsubscribe=True, html=None, message_id=None,
-                  in_reply_to='', references='', unsubscribe_url=''):
+                  in_reply_to='', references='', unsubscribe_url='', *, from_email=None, from_name=None,
+                  reply_to=None, attachments=None):
+    """from_email, from_name, reply_to and attachments let a second sender (the weekly report) use this client;
+    left out, the cold-email sender is used exactly as before."""
     headers = {'Message-ID': message_id or new_message_id()}
     if in_reply_to:
         headers['In-Reply-To'] = in_reply_to
         headers['References'] = references or in_reply_to
     if list_unsubscribe:
-        headers['List-Unsubscribe'] = list_unsubscribe_header(unsubscribe_url)
+        headers['List-Unsubscribe'] = list_unsubscribe_header(unsubscribe_url, reply_to or '')
         if unsubscribe_url:
             headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
     payload = {
-        'from': _from_header(),
+        'from': _from_header(from_name, from_email),
         'to': [to_email],
         'subject': subject,
         'text': body,
@@ -49,29 +53,35 @@ def build_payload(to_email, subject, body, list_unsubscribe=True, html=None, mes
     }
     if html:
         payload['html'] = html
-    reply_to = settings.OUTREACH_REPLY_TO.strip()
-    if reply_to and reply_to.lower() != settings.OUTREACH_FROM_EMAIL.lower():
+    reply_to = (reply_to if reply_to is not None else settings.OUTREACH_REPLY_TO).strip()
+    sender = (from_email or settings.OUTREACH_FROM_EMAIL).lower()
+    if reply_to and reply_to.lower() != sender:
         payload['reply_to'] = [reply_to]
+    if attachments:
+        payload['attachments'] = attachments  # [{'filename': ..., 'content': <base64 text>}]
     return payload
 
 
 def send_message(to_email, subject, body, list_unsubscribe=True, html=None, message_id=None,
-                 in_reply_to='', references='', thread_id='', unsubscribe_url=''):  # pylint: disable=unused-argument
+                 in_reply_to='', references='', thread_id='', unsubscribe_url='', *, api_key=None,
+                 from_email=None, from_name=None, reply_to=None, attachments=None):  # pylint: disable=unused-argument
     """Send one email. Returns (resend_email_id, '') to match the other transports' (id, thread) shape.
 
     The Resend id is what bounce/complaint webhooks quote, so it is stored as the provider id.
     """
-    if not is_configured():
+    key = api_key or settings.RESEND_API_KEY
+    if not key or not (from_email or settings.OUTREACH_FROM_EMAIL):
         raise ResendError('RESEND_API_KEY is not set.')
     payload = build_payload(to_email, subject, body, list_unsubscribe=list_unsubscribe, html=html,
                             message_id=message_id, in_reply_to=in_reply_to, references=references,
-                            unsubscribe_url=unsubscribe_url)
+                            unsubscribe_url=unsubscribe_url, from_email=from_email, from_name=from_name,
+                            reply_to=reply_to, attachments=attachments)
     try:
         response = requests.post(
             API_URL,
             json=payload,
             headers={
-                'Authorization': f'Bearer {settings.RESEND_API_KEY}',
+                'Authorization': f'Bearer {key}',
                 # Same message retried after a timeout is delivered once, not twice.
                 'Idempotency-Key': payload['headers']['Message-ID'][:256],
             },

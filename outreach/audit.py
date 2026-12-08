@@ -65,6 +65,11 @@ def site_kind(url):
 host_of = _host
 
 
+def is_public_site(url):
+    """True when the address is a public website (never a private or internal one)."""
+    return _is_safe(url)
+
+
 def _is_safe(url):
     from leads.services import LeadGenerator
     return LeadGenerator()._is_safe_public_url(url)  # pylint: disable=protected-access
