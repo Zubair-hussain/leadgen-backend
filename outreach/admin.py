@@ -24,10 +24,12 @@ admin.site.register(SendThrottle)
 
 @admin.register(ReportSubscriber)
 class ReportSubscriberAdmin(admin.ModelAdmin):
-    list_display = ('email', 'website_url', 'business_name', 'is_active', 'last_sent_at', 'last_score', 'last_status')
+    list_display = ('email', 'website_url', 'business_name', 'is_active', 'confirmed_at', 'last_sent_at', 'last_score',
+                    'last_status')
     list_filter = ('is_active',)
     search_fields = ('email', 'website_url', 'business_name')
-    readonly_fields = ('last_sent_at', 'last_attempt_at', 'last_score', 'last_open_ids', 'last_status', 'unsubscribed_at')
+    readonly_fields = ('last_sent_at', 'last_attempt_at', 'last_score', 'last_open_ids', 'last_status', 'unsubscribed_at',
+                       'confirmed_at', 'confirm_sent_at')
 
 
 @admin.register(HuntLog)

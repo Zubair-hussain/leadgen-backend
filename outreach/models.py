@@ -92,6 +92,8 @@ class ReportSubscriber(models.Model):
     last_open_ids = models.JSONField(default=list, blank=True, help_text="Checks that were failing last week")
     last_status = models.CharField(max_length=200, blank=True)
     unsubscribed_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True, help_text="Reports only start after the address owner confirms")
+    confirm_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at']
