@@ -3,18 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>{{ subject }}</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-  a { color: {{ colors.red }}; }
-  @media (max-width: 520px) {
-    .zh-card td.zh-cell { display: block !important; width: auto !important; }
-    .zh-card td.zh-rule { display: none !important; }
-    .zh-card td.zh-logo { padding: 18px 20px 0 20px !important; }
-    .score-cell { display: block !important; width: auto !important; }
-  }
+  a { color: {{ colors.blue_btn }}; }
+  @media (max-width: 520px) { .score-cell { display: block !important; width: auto !important; padding: 0 0 10px 0 !important; } }
 </style>
 </head>
 <body style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">
@@ -24,60 +18,60 @@
     <td align="center" style="padding:0 0 28px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
         <tr>
-          <td bgcolor="{{ colors.ink }}" style="background-color:{{ colors.ink }};background-image:linear-gradient(135deg, {{ colors.ink }} 0%, #3d0b10 100%);border-bottom:2px solid {{ colors.red }};padding:20px 24px;">
-            <span style="font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-style:italic;font-size:30px;line-height:1;color:{{ colors.paper }};letter-spacing:-0.5px;">{{ view.brand }}<span style="color:{{ colors.red }};">.</span></span>
-            <span style="float:right;font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#a39f9a;line-height:30px;">Weekly website report</span>
+          <td bgcolor="{{ colors.black }}" style="background-color:{{ colors.black }};background-image:linear-gradient(180deg,{{ colors.ink2 }} 0%,{{ colors.black }} 100%);border-bottom:2px solid {{ colors.blue }};padding:18px 24px;font-family:{{ colors.font }};">
+            <span style="display:inline-block;width:38px;height:38px;border-radius:9px;background:{{ colors.black }};background-image:linear-gradient(180deg,{{ colors.ink2 }},{{ colors.black }});border:1px solid {{ colors.track }};vertical-align:middle;text-align:center;"><span style="display:inline-block;width:19px;height:19px;border-radius:12px;border:3px solid {{ colors.blue }};margin-top:6px;color:#ffffff;font-size:12px;line-height:19px;font-weight:700;">&#10003;</span></span>
+            <span style="vertical-align:middle;padding-left:10px;font-size:19px;font-weight:600;letter-spacing:-0.3px;color:#ffffff;">{{ view.brand }}</span>
+            <span style="float:right;vertical-align:middle;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:{{ colors.faint }};line-height:38px;">Weekly website report</span>
           </td>
         </tr>
         <tr>
-          <td style="padding:26px 24px 8px 24px;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#1b1b1b;">
+          <td style="padding:26px 24px 8px 24px;font-family:{{ colors.font }};font-size:15px;line-height:1.6;color:{{ colors.ink }};">
             <p style="margin:0 0 16px 0;">Hi {{ recipient }},</p>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 18px 0;">
               <tr>
                 <td class="score-cell" width="92" valign="middle" style="padding:0 16px 0 0;">
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                    <td align="center" width="84" height="84" bgcolor="{{ score_color }}" style="background-color:{{ score_color }};border-radius:42px;color:#ffffff;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:36px;line-height:84px;">{{ view.score }}</td>
+                    <td align="center" width="80" height="80" bgcolor="{{ score_color }}" style="background-color:{{ score_color }};border-radius:40px;color:#ffffff;font-family:{{ colors.font }};font-weight:600;font-size:30px;letter-spacing:-0.5px;line-height:80px;">{{ view.score }}</td>
                   </tr></table>
                 </td>
-                <td class="score-cell" valign="middle" style="font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1b1b1b;">
+                <td class="score-cell" valign="middle" style="font-family:{{ colors.font }};font-size:15px;line-height:1.55;color:{{ colors.ink }};">
                   {{ intro }}
                 </td>
               </tr>
             </table>
 
             {% if view.new %}
-            <p style="margin:18px 0 6px 0;font-weight:600;">{{ new_heading }}</p>
+            <p style="margin:18px 0 8px 0;font-weight:600;">{{ new_heading }}</p>
             {% for c in view.new %}
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px 0;border:1px solid #e6e2dc;border-left:3px solid {% if c.status == 'fail' %}#c0262d{% else %}#c98a00{% endif %};border-radius:8px;">
-              <tr><td style="padding:9px 12px;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1b1b1b;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px 0;">
+              <tr><td bgcolor="{% if c.status == 'fail' %}{{ colors.bad_bg }}{% else %}{{ colors.warn_bg }}{% endif %}" style="background-color:{% if c.status == 'fail' %}{{ colors.bad_bg }}{% else %}{{ colors.warn_bg }}{% endif %};border-radius:10px;padding:10px 14px;font-family:{{ colors.font }};font-size:14px;line-height:1.5;color:{% if c.status == 'fail' %}{{ colors.bad }}{% else %}{{ colors.warn }}{% endif %};">
                 <b>{{ c.title }}</b><br>
-                <span style="font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:12px;color:#555;word-break:break-word;">{{ c.evidence }}</span>
+                <span style="font-family:{{ colors.mono }};font-size:12px;color:{{ colors.ink2 }};word-break:break-word;">{{ c.evidence }}</span>
               </td></tr>
             </table>
             {% endfor %}
             {% endif %}
 
             {% if view.fixed %}
-            <p style="margin:18px 0 6px 0;font-weight:600;">{{ fixed_heading }}</p>
+            <p style="margin:18px 0 8px 0;font-weight:600;">{{ fixed_heading }}</p>
             {% for title in view.fixed %}
-            <p style="margin:0 0 4px 0;font-size:14px;"><span style="color:#1f9d55;">&#10003;</span>&nbsp; {{ title }}</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 6px 0;">
+              <tr><td bgcolor="{{ colors.good_bg }}" style="background-color:{{ colors.good_bg }};border-radius:10px;padding:8px 14px;font-family:{{ colors.font }};font-size:14px;color:{{ colors.good }};">&#10003;&nbsp; {{ title }}</td></tr>
+            </table>
             {% endfor %}
             {% endif %}
 
-            <p style="margin:18px 0 16px 0;">{% if open_line %}{{ open_line }}{% else %}{{ all_good }}{% endif %}</p>
+            <p style="margin:20px 0 16px 0;">{% if open_line %}{{ open_line }}{% else %}{{ all_good }}{% endif %}</p>
             <p style="margin:0 0 16px 0;">{{ pdf_line }}</p>
             <p style="margin:0 0 20px 0;">{{ reply_line }}</p>
-            <p style="margin:0 0 4px 0;">{{ view.signoff }}</p>
+            <p style="margin:0;">{{ view.signoff }}<br><span style="color:{{ colors.muted }};">{{ signoff_title }}</span></p>
           </td>
         </tr>
         <tr>
-          <td style="padding:8px 24px 0 24px;">
-            {% include "outreach/email/_signature.html" %}
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:22px 24px 0 24px;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:11.5px;line-height:1.6;color:#8a8a8a;">
-            {% for line in footer %}{% if unsubscribe_url and forloop.last %}<a href="{{ unsubscribe_url }}" style="color:#8a8a8a;text-decoration:underline;">Unsubscribe with one click</a>{% else %}{{ line }}<br>{% endif %}{% endfor %}
+          <td style="padding:24px 24px 0 24px;font-family:{{ colors.font }};font-size:11.5px;line-height:1.6;color:{{ colors.muted }};">
+            <div style="border-top:1px solid {{ colors.line }};padding-top:14px;">
+            {% for line in footer %}{% if unsubscribe_url and forloop.last %}<a href="{{ unsubscribe_url }}" style="color:{{ colors.muted }};text-decoration:underline;">Unsubscribe with one click</a>{% else %}{{ line }}<br>{% endif %}{% endfor %}
+            </div>
           </td>
         </tr>
       </table>

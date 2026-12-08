@@ -306,9 +306,11 @@ OUTREACH_REVIEW_EMAILS = env_bool('OUTREACH_REVIEW_EMAILS', True)
 # --- weekly website report with a PDF, sent from its own sender (report@sightaud.com) ---
 REPORT_RESEND_API_KEY = os.getenv('REPORT_RESEND_API_KEY', '')
 REPORT_FROM_EMAIL = os.getenv('REPORT_FROM_EMAIL', 'report@sightaud.com')
-REPORT_FROM_NAME = os.getenv('REPORT_FROM_NAME', 'SightAud')
+REPORT_FROM_NAME = os.getenv('REPORT_FROM_NAME', 'Sightline')
 REPORT_REPLY_TO = os.getenv('REPORT_REPLY_TO', 'thezubairh@gmail.com')  # no inbox on the sender: replies go here
-REPORT_BRAND = os.getenv('REPORT_BRAND', 'SightAud')
+REPORT_BRAND = os.getenv('REPORT_BRAND', 'Sightline')  # the product name on sightaud.com
+REPORT_SITE_URL = os.getenv('REPORT_SITE_URL', 'https://sightaud.com')
+REPORT_SIGNOFF_TITLE = os.getenv('REPORT_SIGNOFF_TITLE', 'Sightline')
 REPORT_SIGNOFF = os.getenv('REPORT_SIGNOFF', 'Zubair Hussain')
 REPORT_DRY_RUN = env_bool('REPORT_DRY_RUN', True)  # True: build the PDF and email but send nothing
 REPORT_SEND_WEEKDAY = int(os.getenv('REPORT_SEND_WEEKDAY', '0'))  # 0 = Monday

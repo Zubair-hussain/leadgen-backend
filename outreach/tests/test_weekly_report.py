@@ -15,7 +15,7 @@ TUESDAY_10 = MONDAY_10 + timedelta(days=1)
 MONDAY_03 = MONDAY_10 - timedelta(hours=7)
 
 REPORT = {'REPORT_RESEND_API_KEY': 're_report_key', 'REPORT_FROM_EMAIL': 'report@sightaud.com',
-          'REPORT_FROM_NAME': 'SightAud', 'REPORT_REPLY_TO': 'thezubairh@gmail.com', 'REPORT_DRY_RUN': False,
+          'REPORT_FROM_NAME': 'Sightline', 'REPORT_REPLY_TO': 'thezubairh@gmail.com', 'REPORT_DRY_RUN': False,
           'REPORT_SEND_WEEKDAY': 0, 'REPORT_SEND_HOUR': 9, 'REPORT_SEND_TIMEZONE': 'UTC', 'REPORT_PER_RUN': 3,
           'OUTREACH_REVIEW_BASE_URL': 'https://api.example.com', 'OUTREACH_PUBLIC_URL': '',
           'OUTREACH_RESEND_UNUSED': True, 'RESEND_API_KEY': 're_cold_key'}
@@ -95,7 +95,10 @@ class EmailCopyTests(TestCase):
             self.assertIn('Hi Joe,', text)
             self.assertIn('Unsubscribe with one click: https://api.example.com/u/', text)
             self.assertIn('Reply to this email', text)
-            self.assertIn('SightAud', html)
+            self.assertIn('Sightline', html)
+            self.assertNotIn('ZH', html)  # the Sightline look, not the portfolio
+            self.assertNotIn('calendly', html)
+            self.assertNotIn('#C8141E', html)
             self.assertIn('Unsubscribe with one click</a>', html)
         self.assertIn('first weekly report', subjects[0])
         self.assertRegex(subjects[1], r'new issue(s)? this week')
@@ -149,7 +152,7 @@ class SendingTests(TestCase):
         self.assertEqual(report_mail.send_report(self.sub, MONDAY_10), 'sent')
         call = post.call_args
         payload = call.kwargs['json']
-        self.assertEqual(payload['from'], 'SightAud <report@sightaud.com>')
+        self.assertEqual(payload['from'], 'Sightline <report@sightaud.com>')
         self.assertEqual(payload['to'], ['owner@shop.com'])
         self.assertEqual(payload['reply_to'], ['thezubairh@gmail.com'])
         self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer re_report_key')  # not the cold-email key
@@ -158,7 +161,7 @@ class SendingTests(TestCase):
         self.assertIn('/api/outreach/report-unsubscribe/', payload['headers']['List-Unsubscribe'])
         self.assertIn('thezubairh@gmail.com', payload['headers']['List-Unsubscribe'])
         attachment = payload['attachments'][0]
-        self.assertEqual(attachment['filename'], 'sightaud-weekly-report-shop.com-2026-12-07.pdf')
+        self.assertEqual(attachment['filename'], 'sightline-weekly-report-shop.com-2026-12-07.pdf')
         self.assertTrue(base64.b64decode(attachment['content']).startswith(b'%PDF'))
         self.assertIn('Hi Joe,', payload['text'])
         self.assertIn('<html', payload['html'])

@@ -24,7 +24,8 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from . import audit, branding, report_pdf, resend_client
+from . import audit, report_pdf, resend_client
+from .report_theme import THEME, score_color
 from .models import ReportSubscriber
 
 logger = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ def weekly_view(sub, data, now=None):
         'checked': data['checked_at'][:16].replace('T', ' ') + ' UTC',
         'categories': [dict(name=n, **data['categories'][n]) for n in audit.CATEGORIES if n in data['categories']],
         'new': new, 'fixed': sorted(fixed), 'open': still, 'top_title': ranked[0]['title'] if ranked else '',
-        'booking_url': settings.OUTREACH_BOOKING_URL, 'signoff': settings.REPORT_SIGNOFF,
+        'site_url': settings.REPORT_SITE_URL, 'signoff': settings.REPORT_SIGNOFF,
         'open_ids': [c['id'] for c in problems],
         'intro': INTRO.format(site=site_label(sub), score=score, trend=trend),
     }
@@ -131,8 +132,9 @@ def compose(view, sub, unsubscribe_url=''):
         lines += [open_sentence(view), '']
     else:
         lines += [ALL_GOOD, '']
-    lines += [PDF_LINE, '', REPLY_LINE, '', view['signoff'], settings.OUTREACH_SENDER_TITLE, '']
+    lines += [PDF_LINE, '', REPLY_LINE, '', view['signoff'], settings.REPORT_SIGNOFF_TITLE, '']
     footer = [f"You receive this because {sub.email} was added for weekly reports on {view['site']}.",
+              f"Run your own audit any time at {view['site_url']}",
               f'Sent by {settings.REPORT_FROM_NAME}. {settings.OUTREACH_SENDER_ADDRESS}'.strip()]
     if unsubscribe_url:
         footer.append(f'Unsubscribe with one click: {unsubscribe_url}')
@@ -143,10 +145,9 @@ def compose(view, sub, unsubscribe_url=''):
         'fixed_heading': FIXED_HEADING.format(n=len(view['fixed'])), 'all_good': ALL_GOOD,
         'open_line': open_sentence(view) if view['top_title'] else '',
         'reply_line': REPLY_LINE, 'footer': footer, 'unsubscribe_url': unsubscribe_url,
-        'score_color': '#1f9d55' if view['score'] >= 80 else ('#c98a00' if view['score'] >= 55 else '#c0262d'),
+        'score_color': score_color(view['score']), 'signoff_title': settings.REPORT_SIGNOFF_TITLE,
         'sender_address': settings.OUTREACH_SENDER_ADDRESS, 'sender_name': settings.REPORT_FROM_NAME,
-        'colors': branding.BRAND,
-        **branding._signature_context(),  # pylint: disable=protected-access
+        'colors': THEME,
     })
     return subject, text, html
 

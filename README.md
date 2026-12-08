@@ -30,7 +30,7 @@ someone replies, and emails you a report every Sunday.
 - [What it does](#what-it-does)
 - [A day in the life](#a-day-in-the-life)
 - [System architecture](#system-architecture)
-- [Weekly website report (SightAud)](#weekly-website-report-sightaud)
+- [Weekly website report (Sightline)](#weekly-website-report-sightline)
 - [Inbox, not spam](#inbox-not-spam)
 - [The law, per country](#the-law-per-country)
 - [Security and reverse engineering](#security-and-reverse-engineering)
@@ -131,9 +131,9 @@ stateDiagram-v2
     sent --> [*]: reply / bounce / opt-out stops the thread
 ```
 
-## Weekly website report (SightAud)
+## Weekly website report (Sightline)
 
-A second, separate sender (`report@sightaud.com`, its own Resend key) emails each **subscriber** a weekly check of
+A second, separate sender (`report@sightaud.com`, its own Resend key) in **Sightline's own look** (the design of sightaud.com: black header with the logo, system fonts, blue accent, soft status tints; shared by email and PDF in `outreach/report_theme.py`, never the portfolio theme) emails each **subscriber** a weekly check of
 their website, with a branded PDF attached. It runs by itself from the scheduler, never by hand.
 
 - **Who gets it:** only people you add, through `POST /api/outreach/report-subscribers/` (same bearer secret as the
@@ -258,10 +258,10 @@ Every push to `main` deploys automatically.
 | `OUTREACH_SERPAPI_RESERVE` / `OUTREACH_APIFY_RESERVE_USD` | `20` / `0.3` | hunts stop before the last of a paid allowance is spent |
 | `OUTREACH_CONTACT_SEARCH` | `True` | read each lead's own website for the owner's name and best published address before drafting |
 | `REPORT_RESEND_API_KEY` | `re_...` | the report sender's own Resend key (secret) |
-| `REPORT_FROM_EMAIL` / `REPORT_FROM_NAME` / `REPORT_REPLY_TO` | `report@sightaud.com` / `SightAud` / `you@gmail.com` | report sender and where replies go |
+| `REPORT_FROM_EMAIL` / `REPORT_FROM_NAME` / `REPORT_REPLY_TO` | `report@sightaud.com` / `Sightline` / `you@gmail.com` | report sender and where replies go |
 | `REPORT_DRY_RUN` | `True` | `True`: build the PDF and email but send nothing. Set `False` to go live |
 | `REPORT_SEND_WEEKDAY` / `REPORT_SEND_HOUR` / `REPORT_SEND_TIMEZONE` / `REPORT_PER_RUN` | `0` / `9` / `UTC` / `3` | Monday 09:00 UTC, at most 3 reports per scheduler call |
-| `REPORT_BRAND` / `REPORT_SIGNOFF` | `SightAud` / `Zubair Hussain` | name in the header and the sign-off |
+| `REPORT_BRAND` / `REPORT_SIGNOFF` / `REPORT_SIGNOFF_TITLE` / `REPORT_SITE_URL` | `Sightline` / `Zubair Hussain` / `Sightline` / `https://sightaud.com` | name in the header, the sign-off and the footer link |
 | `OUTREACH_PUBLIC_URL` | `https://check.yourdomain.com` | address used in email links; a custom domain looks better to spam filters than `*.vercel.app` |
 | `OUTREACH_PACKAGES` | `[{"name":"Starter","tag":"...","items":["..."],"price":"$300"}]` | replaces the default packages (no prices unless you set them) |
 | `OUTREACH_SEND_TIMEZONE` | *(empty)* | set e.g. `Asia/Karachi` to use one clock for everyone |
