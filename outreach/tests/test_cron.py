@@ -27,12 +27,19 @@ class CronTickTests(TestCase):
                                            'followups': 'followups-ok', 'report': 'not-due',
                                            'client_reports': 'no-subscribers'})
 
+    @patch('outreach.cron.retention.purge_if_needed', return_value='ok')
     @patch('outreach.cron.run_autopilot', return_value='drafted 2, skipped 0')
     def test_autopilot_endpoint(self, *_):
         url = '/api/outreach/cron/autopilot/'
         self.assertEqual(self.client.post(url).status_code, 401)
         data = self.client.post(url, HTTP_AUTHORIZATION='Bearer s3cret').json()
-        self.assertEqual(data, {'autopilot': 'drafted 2, skipped 0'})
+        self.assertEqual(data, {'purge': 'ok', 'autopilot': 'drafted 2, skipped 0'})
+
+    @patch('outreach.cron.retention.purge_if_needed', return_value='exported 3, deleted 3')
+    @patch('outreach.cron.run_autopilot', return_value='x')
+    def test_purge_can_be_forced(self, _autopilot, purge):
+        self.client.post('/api/outreach/cron/autopilot/?purge=1', HTTP_AUTHORIZATION='Bearer s3cret')
+        purge.assert_called_once_with(force=True)
 
     @patch('outreach.cron.send_client_reports', return_value='no-subscribers')
     @patch('outreach.cron.weekly_report', return_value='not-due')

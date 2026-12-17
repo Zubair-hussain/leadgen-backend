@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from . import compliance
+from . import compliance, retention
 from .autopilot import run_autopilot
 from .batches import process_batches
 from .followups import schedule_followups
@@ -123,4 +123,7 @@ def status(request):
 def autopilot(request):
     # ?hunt=1 re-runs today's lead hunt now (same secret required), handy after changing targets.
     force = request.GET.get('hunt') == '1'
-    return _run(request, (('autopilot', lambda: run_autopilot(force_hunt=force)),))
+    force_purge = request.GET.get('purge') == '1'  # export + email + delete old idle leads now
+    # The purge goes first: with a full database the hunt below cannot save anything anyway.
+    return _run(request, (('purge', lambda: retention.purge_if_needed(force=force_purge)),
+                          ('autopilot', lambda: run_autopilot(force_hunt=force))))

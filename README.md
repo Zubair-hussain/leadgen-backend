@@ -131,6 +131,24 @@ stateDiagram-v2
     sent --> [*]: reply / bounce / opt-out stops the thread
 ```
 
+## Keeping the database under its cap
+
+Neon's free plan stops writes at 512 MB, and when that happens no email can be marked sent. The 30 minute
+autopilot call checks the database size first. Above `OUTREACH_PURGE_TRIGGER_MB` (380) it:
+
+1. picks old leads nobody is working on: older than `OUTREACH_PURGE_KEEP_DAYS` (30), no draft or queued email,
+   no reply, nothing sent to them inside the window;
+2. writes every field of those leads to a CSV and emails it to `OUTREACH_PURGE_EMAIL`;
+3. deletes them only if that email went out, then rewrites the affected tables (`VACUUM FULL`) because plain
+   deletes leave the file the same size and Neon bills the file.
+
+Sent emails, bounces and the opt-out list are never deleted. Past `OUTREACH_PURGE_EMERGENCY_MB` (470) the window
+shrinks to 14 and then 7 days. It runs at most every 12 hours and skips runs with fewer than
+`OUTREACH_PURGE_MIN` (10) leads. Dry run mode exports but never deletes. `OUTREACH_PURGE_ENABLED=False` turns it off.
+
+Run it by hand: `python manage.py purge_leads --show` counts, `--force` runs now, or call
+`/api/outreach/cron/autopilot/?purge=1` with the cron secret.
+
 ## Weekly website report (Sightline)
 
 A second, separate sender (`report@sightaud.com`, its own Resend key) in **Sightline's own look** (the design of sightaud.com: black header with the logo, system fonts, blue accent, soft status tints; shared by email and PDF in `outreach/report_theme.py`, never the portfolio theme) emails each **subscriber** a weekly check of
