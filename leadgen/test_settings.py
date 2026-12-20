@@ -20,6 +20,7 @@ DATABASES = {
     }
 }
 ARCHIVE_DB = 'default'  # tests keep the lead archive in the one test database
+ON_BACKUP_DATABASE = False
 
 REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = [
     "leads.authentication.FallthroughJWTAuthentication",

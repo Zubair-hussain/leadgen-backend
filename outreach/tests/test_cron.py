@@ -33,7 +33,8 @@ class CronTickTests(TestCase):
         url = '/api/outreach/cron/autopilot/'
         self.assertEqual(self.client.post(url).status_code, 401)
         data = self.client.post(url, HTTP_AUTHORIZATION='Bearer s3cret').json()
-        self.assertEqual(data, {'purge': 'ok', 'autopilot': 'drafted 2, skipped 0'})
+        self.assertEqual(data, {'database': 'main', 'purge': 'ok', 'backup_sync': 'no backup database',
+                                'autopilot': 'drafted 2, skipped 0'})
 
     @patch('outreach.cron.retention.purge_if_needed', return_value='exported 3, deleted 3')
     @patch('outreach.cron.run_autopilot', return_value='x')

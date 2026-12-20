@@ -127,6 +127,16 @@ DATABASES = {
 
 if os.getenv('DATABASE_URL'):
     DATABASES['default'] = _database_from_url(os.environ['DATABASE_URL'])
+# Backup database (a third Neon project). When Neon cuts the main one off for quota, the app starts on this one;
+# see leadgen/failover.py. Both keep each other's do-not-contact list (outreach/failover.py).
+ON_BACKUP_DATABASE = False
+if os.getenv('DATABASE_URL_BACKUP'):
+    DATABASES['backup'] = _database_from_url(os.environ['DATABASE_URL_BACKUP'])
+    if env_bool('DATABASE_FAILOVER', True):
+        from .failover import main_is_cut_off  # noqa: E402  pylint: disable=wrong-import-position
+        if main_is_cut_off(DATABASES['default']):
+            DATABASES['default'], DATABASES['backup'] = DATABASES['backup'], DATABASES['default']
+            ON_BACKUP_DATABASE = True
 # Second database (another Neon project) that keeps full copies of finished leads; see leadgen/routers.py.
 if os.getenv('DATABASE_URL_2'):
     DATABASES['archive'] = _database_from_url(os.environ['DATABASE_URL_2'])

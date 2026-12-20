@@ -22,6 +22,14 @@ jobs:
           ALLOWED_HOSTS: localhost
         run: |
           if [ -n "$DATABASE_URL_2" ]; then python manage.py migrate --database archive --noinput; fi
+      - name: Apply migrations to the backup database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_BACKUP }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          DEBUG: "False"
+          ALLOWED_HOSTS: localhost
+        run: |
+          if [ -n "$DATABASE_URL" ]; then python manage.py migrate --noinput; fi
       - name: Apply migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

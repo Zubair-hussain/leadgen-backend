@@ -152,6 +152,19 @@ opt-out list are never deleted. If the main database still passes `OUTREACH_PURG
 removed the same way, at most every 12 hours. Dry run mode exports but never deletes.
 `OUTREACH_PURGE_ENABLED=False` turns it off. The migrate workflow sets up the archive database too.
 
+### Backup database (automatic switch)
+
+`DATABASE_URL_BACKUP` points at a third Neon project. Neon's free plan refuses every connection once a project
+uses its monthly allowance ("exceeded the quota"). At each cold start the app tries the main database; if Neon
+answers with that refusal, it runs on the backup instead (`leadgen/failover.py`). A timeout or network error does
+not switch, so the two are never both written to by accident. It moves back by itself once Neon restores the
+main one. `/cron/status/` and the autopilot response show `database: main` or `backup`.
+
+The two databases share a do-not-contact list (`ContactBlock`): once a day, from the main database, every address
+either one emailed, or that opted out, bounced or complained there, is copied to the other. A first email to an
+address on that list is refused. The backup sends nothing until it has received the list at least once, so the
+first sync has to happen while the main database is up. `DATABASE_FAILOVER=False` turns the switch off.
+
 Run it by hand: `python manage.py purge_leads --show` counts, `--force` runs now, or call
 `/api/outreach/cron/autopilot/?purge=1` with the cron secret.
 

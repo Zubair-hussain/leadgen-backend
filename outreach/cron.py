@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from . import compliance, retention
+from . import compliance, failover, retention
 from .autopilot import run_autopilot
 from .batches import process_batches
 from .followups import schedule_followups
@@ -103,6 +103,7 @@ def pipeline_status():
         'next_send_at': throttle.next_send_at.isoformat() if throttle else None,
         'open_send_regions': [r or 'any' for r in ('',) + compliance.REGIONS if services.in_send_window(now, r)],
         'dry_run': settings.OUTREACH_DRY_RUN,
+        'database': 'backup' if settings.ON_BACKUP_DATABASE else 'main',
         'auto_send': settings.OUTREACH_AUTO_SEND_ENABLED,
     }
 
@@ -125,5 +126,7 @@ def autopilot(request):
     force = request.GET.get('hunt') == '1'
     force_purge = request.GET.get('purge') == '1'  # export + email + delete old idle leads now
     # The purge goes first: with a full database the hunt below cannot save anything anyway.
-    return _run(request, (('purge', lambda: retention.purge_if_needed(force=force_purge)),
+    return _run(request, (('database', lambda: 'backup' if settings.ON_BACKUP_DATABASE else 'main'),
+                          ('purge', lambda: retention.purge_if_needed(force=force_purge)),
+                          ('backup_sync', failover.sync),
                           ('autopilot', lambda: run_autopilot(force_hunt=force))))

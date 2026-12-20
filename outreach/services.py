@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from leads.services import EmailVerifier
 
-from . import audit, branding, compliance, humanizer, mailer, playbook, research, unsubscribe
+from . import audit, branding, compliance, failover, humanizer, mailer, playbook, research, unsubscribe
 from .models import OutreachMessage, SendThrottle, Suppression
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,8 @@ def recipient_problems(message):
         return "Invalid email address."
     if Suppression.objects.filter(owner=message.owner, email=email).exists():
         return "Recipient is on the suppression list."
+    if not message.parent_id and failover.blocked(email):
+        return "Already emailed, or opted out, in the other database."
     if message.lead_id:
         if not message.lead.is_verified:
             return "Lead email is not verified yet (run Verify first)."
@@ -210,6 +212,8 @@ def process_queue(now=None):
     now = now or timezone.now()
     if not settings.OUTREACH_DRY_RUN and not mailer.is_configured():
         return f'{mailer.transport()}-not-configured'
+    if failover.backup_has_no_list():
+        return 'on-backup-database-without-do-not-contact-list'
     open_regions = [r for r in ('',) + compliance.REGIONS if in_send_window(now, r)]
     if not open_regions:
         return 'outside-send-window'

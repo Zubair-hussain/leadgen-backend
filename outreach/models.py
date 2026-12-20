@@ -277,6 +277,18 @@ class LeadArchive(models.Model):
         return f"archived lead {self.lead_id} <{self.email}>"
 
 
+class ContactBlock(models.Model):
+    """Addresses the OTHER database already emailed or that opted out there. The main and backup databases copy
+    this list to each other (outreach/failover.py), so switching databases never re-contacts anyone."""
+
+    email = models.CharField(max_length=254, unique=True)
+    reason = models.CharField(max_length=20)  # contacted | opt_out | bounce | complaint | manual
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.email} ({self.reason})"
+
+
 class SendThrottle(models.Model):
     """Single row tracking when the shared sending mailbox may send next."""
 
