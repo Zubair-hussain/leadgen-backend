@@ -127,6 +127,11 @@ DATABASES = {
 
 if os.getenv('DATABASE_URL'):
     DATABASES['default'] = _database_from_url(os.environ['DATABASE_URL'])
+# Second database (another Neon project) that keeps full copies of finished leads; see leadgen/routers.py.
+if os.getenv('DATABASE_URL_2'):
+    DATABASES['archive'] = _database_from_url(os.environ['DATABASE_URL_2'])
+ARCHIVE_DB = 'archive' if 'archive' in DATABASES else 'default'
+DATABASE_ROUTERS = ['leadgen.routers.ArchiveRouter']
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -391,6 +396,7 @@ OUTREACH_PURGE_TRIGGER_MB = float(os.getenv('OUTREACH_PURGE_TRIGGER_MB', '380'))
 OUTREACH_PURGE_EMERGENCY_MB = float(os.getenv('OUTREACH_PURGE_EMERGENCY_MB', '470'))
 OUTREACH_PURGE_KEEP_DAYS = int(os.getenv('OUTREACH_PURGE_KEEP_DAYS', '30'))
 OUTREACH_PURGE_MIN = int(os.getenv('OUTREACH_PURGE_MIN', '10'))
+OUTREACH_PURGE_DONE_DAYS = int(os.getenv('OUTREACH_PURGE_DONE_DAYS', '7'))  # weekly removal of finished leads
 OUTREACH_PORTFOLIO_URL = os.getenv('OUTREACH_PORTFOLIO_URL', 'https://zubairhussain.xyz')
 OUTREACH_OPT_OUT_LINE = os.getenv(
     'OUTREACH_OPT_OUT_LINE',

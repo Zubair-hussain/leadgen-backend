@@ -1,17 +1,17 @@
-# Core Django & REST API
-django==5.2.17
-djangorestframework==3.16.1
+﻿# Core Django & REST API
+django==5.2.20
+djangorestframework==3.17.2
 djangorestframework-simplejwt[crypto]==5.5.1
 django-cors-headers==4.9.0
 
 # Environment & config
-python-dotenv==1.2.1
+python-dotenv==1.2.4
 
 # Database (PostgreSQL driver - binary for faster Docker builds)
 psycopg2-binary==2.9.11
 
 # HTTP & parsing
-requests==2.32.5
+requests==2.34.2
 beautifulsoup4==4.14.3
 
 # Email validation & extraction
@@ -34,7 +34,7 @@ serpapi==0.1.5
 apify-client==2.5.1
 
 # DNS lookups
-dnspython==2.8.0
+dnspython==2.9.2
 
 # Rate limiting
 django-ratelimit==4.1.0
@@ -42,3 +42,6 @@ django-ratelimit==4.1.0
 # Authentication
 firebase-admin==7.1.0
 reportlab==4.5.1
+
+# Pinned for security fixes (pulled in by beautifulsoup4)
+soupsieve==3.0.2

@@ -261,6 +261,22 @@ class Suppression(models.Model):
         return f"{self.email} ({self.reason})"
 
 
+class LeadArchive(models.Model):
+    """A full copy of a lead taken just before it was removed from the main database. Lives in the archive
+    database (DATABASE_URL_2) when that is set; see leadgen/routers.py and outreach/retention.py."""
+
+    lead_id = models.PositiveIntegerField(unique=True)
+    email = models.CharField(max_length=254, blank=True, db_index=True)
+    data = models.JSONField(default=dict)
+    archived_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-archived_at']
+
+    def __str__(self):
+        return f"archived lead {self.lead_id} <{self.email}>"
+
+
 class SendThrottle(models.Model):
     """Single row tracking when the shared sending mailbox may send next."""
 

@@ -1,6 +1,7 @@
 name: Database migrate
 # Run by hand (Actions tab -> Database migrate -> Run workflow) after the first deploy and after model changes.
-# Repo secrets: DATABASE_URL (Neon pooled string) and SECRET_KEY (same as in Vercel).
+# Repo secrets: DATABASE_URL (Neon pooled string), SECRET_KEY (same as in Vercel) and, optionally,
+# DATABASE_URL_2 (the second Neon project that holds the lead archive).
 on:
   workflow_dispatch:
 jobs:
@@ -12,9 +13,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - name: Apply migrations to the archive database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_2: ${{ secrets.DATABASE_URL_2 }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          DEBUG: "False"
+          ALLOWED_HOSTS: localhost
+        run: |
+          if [ -n "$DATABASE_URL_2" ]; then python manage.py migrate --database archive --noinput; fi
       - name: Apply migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_2: ${{ secrets.DATABASE_URL_2 }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
           DEBUG: "False"
           ALLOWED_HOSTS: localhost

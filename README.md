@@ -133,18 +133,24 @@ stateDiagram-v2
 
 ## Keeping the database under its cap
 
-Neon's free plan stops writes at 512 MB, and when that happens no email can be marked sent. The 30 minute
-autopilot call checks the database size first. Above `OUTREACH_PURGE_TRIGGER_MB` (380) it:
+Neon's free plan stops writes at 512 MB, and when that happens no email can be marked sent. There are two
+databases: the main one (`DATABASE_URL`) for live work, and an archive (`DATABASE_URL_2`, a second Neon project)
+that only holds copies of finished leads (`leadgen/routers.py`). Once a week the autopilot call:
 
-1. picks old leads nobody is working on: older than `OUTREACH_PURGE_KEEP_DAYS` (30), no draft or queued email,
-   no reply, nothing sent to them inside the window;
-2. writes every field of those leads to a CSV and emails it to `OUTREACH_PURGE_EMAIL`;
-3. deletes them only if that email went out, then rewrites the affected tables (`VACUUM FULL`) because plain
-   deletes leave the file the same size and Neon bills the file.
+1. finds every lead whose outreach is finished: older than `OUTREACH_PURGE_DONE_DAYS` (7), no draft or queued
+   email, and either never emailed, replied more than 7 days ago, or its sequence ended (bounced, opted out, all
+   follow-ups sent, last email failed or skipped) with the last send more than 7 days ago. A lead in the middle
+   of its follow-ups is never removed;
+2. copies each one in full (lead, owner name, website check, research, emails) to the archive database;
+3. writes every field to a CSV and emails it to `OUTREACH_PURGE_EMAIL`;
+4. deletes them from the main database only if both steps worked, then rewrites the affected tables
+   (`VACUUM FULL`), because plain deletes leave the file the same size and Neon counts the file.
 
-Sent emails, bounces and the opt-out list are never deleted. Past `OUTREACH_PURGE_EMERGENCY_MB` (470) the window
-shrinks to 14 and then 7 days. It runs at most every 12 hours and skips runs with fewer than
-`OUTREACH_PURGE_MIN` (10) leads. Dry run mode exports but never deletes. `OUTREACH_PURGE_ENABLED=False` turns it off.
+The report link in an old email keeps working: it is served from the archive copy. Sent emails, bounces and the
+opt-out list are never deleted. If the main database still passes `OUTREACH_PURGE_TRIGGER_MB` (380), idle leads
+(no live conversation for `OUTREACH_PURGE_KEEP_DAYS`, 30; 14 and 7 past `OUTREACH_PURGE_EMERGENCY_MB`, 470) are
+removed the same way, at most every 12 hours. Dry run mode exports but never deletes.
+`OUTREACH_PURGE_ENABLED=False` turns it off. The migrate workflow sets up the archive database too.
 
 Run it by hand: `python manage.py purge_leads --show` counts, `--force` runs now, or call
 `/api/outreach/cron/autopilot/?purge=1` with the cron secret.

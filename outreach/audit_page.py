@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from leads.models import Lead
 
 from . import audit, unsubscribe
-from .models import OutreachMessage
+from .models import LeadArchive, OutreachMessage
 
 # The report is read-only HTML: no scripts at all, but it may load the brand fonts from Google Fonts.
 PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
@@ -26,21 +26,32 @@ def _gone(message, status):
 @require_GET
 def audit_report(request, token):
     try:
-        lead = Lead.objects.filter(pk=audit.read_token(token)).first()
+        lead_id = audit.read_token(token)
+        lead = Lead.objects.filter(pk=lead_id).first()
     except (signing.BadSignature, KeyError, TypeError):
         return _gone('This link is not valid or has expired. Reply to my email and I will send a fresh one.', 400)
     if lead is None:
-        return _gone('This report is no longer available.', 404)
-    data = audit.get_audit(lead)
-    if not data:
-        return _gone('I could not read the website just now. Reply to my email and I will run the check again.', 503)
+        # Finished leads leave the main database each week; their report is served from the archive copy.
+        saved = LeadArchive.objects.filter(lead_id=lead_id).first()
+        data = ((saved.data.get('audit') or {}).get('data') if saved else None) or {}
+        if not data.get('categories'):
+            return _gone('This report is no longer available.', 404)
+        link = (saved.data.get('lead') or {}).get('link') or ''
+        sent = OutreachMessage.objects.filter(to_email__iexact=saved.email)
+    else:
+        data = audit.get_audit(lead)
+        if not data:
+            return _gone('I could not read the website just now. Reply to my email and I will run the check again.',
+                         503)
+        link = lead.link
+        sent = OutreachMessage.objects.filter(lead=lead)
 
     categories = [{'name': name, **data['categories'][name]} for name in audit.CATEGORIES if name in data['categories']]
     score = data['score']
-    last = OutreachMessage.objects.filter(lead=lead, status=OutreachMessage.Status.SENT).order_by('-sent_at').first()
+    last = sent.filter(status=OutreachMessage.Status.SENT).order_by('-sent_at').first()
     checked = data['checked_at'][:16].replace('T', ' ') + ' UTC'
     response = render(request, 'outreach/audit.html', {
-        'audit': data, 'business': data.get('business') or '', 'host': audit.host_of(data.get('url') or lead.link),
+        'audit': data, 'business': data.get('business') or '', 'host': audit.host_of(data.get('url') or link),
         'category_list': categories, 'package_list': audit.packages(), 'checked': checked,
         'deg': round(score * 3.6), 'ring_color': '#4ade80' if score >= 80 else ('#fbbf24' if score >= 55 else '#f87171'),
         'booking_url': settings.OUTREACH_BOOKING_URL, 'portfolio_url': settings.OUTREACH_PORTFOLIO_URL,
