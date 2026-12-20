@@ -1,11 +1,11 @@
 name: Outreach scheduler
 # Vercel has no background workers, so this calls the backend on a timer (free for public repos).
 # Repo secrets needed: BACKEND_URL (https://your-backend.vercel.app) and CRON_SECRET.
-#  - every 5 minutes: send due emails, batch drafts, read replies, Sunday report (when due)
-#  - every 30 minutes: autopilot (find leads once a day, otherwise draft a couple of emails)
+#  Backup only: the Cloudflare Worker in cloudflare/scheduler is the real clock. Every 6 hours, on the hour,
+#  so it never wakes the Neon database on its own (each wake-up uses the monthly compute allowance).
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 concurrency:

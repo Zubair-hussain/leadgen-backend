@@ -7,7 +7,10 @@ workers_dev = false
 BACKEND_URL = "https://leadgen-backend-nu.vercel.app"
 
 [triggers]
-crons = ["*/5 * * * *", "*/30 * * * *"]
+# Neon free gives each project a monthly compute allowance and sleeps after 5 idle minutes. A call every 5 minutes
+# kept it awake around the clock and used the whole allowance, so calls are 20 minutes apart and the hourly
+# autopilot call lands on the same minute as a tick (one wake-up, not two).
+crons = ["0,20,40 * * * *", "0 * * * *"]
 
 [observability]
 enabled = true

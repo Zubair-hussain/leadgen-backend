@@ -2,14 +2,15 @@
 // GitHub Actions cron ran only ~4 times a day on this repo, so emails were never sent inside the send
 // window. Cloudflare Cron Triggers fire on time, for free.
 //
-//   every 5 minutes  -> POST /api/outreach/cron/tick/       (send one due email, batch drafts, replies, report)
-//   every 30 minutes -> POST /api/outreach/cron/autopilot/  (find leads once a day, write drafts)
+//   every 20 minutes -> POST /api/outreach/cron/tick/       (send one due email, batch drafts, replies, report)
+//   every hour       -> POST /api/outreach/cron/autopilot/  (cleanup, find leads once a day, write drafts)
+// Both land on the hour together so the database wakes once (see wrangler.toml).
 //
 // Variables (wrangler.toml / `wrangler secret put CRON_SECRET`): BACKEND_URL, CRON_SECRET.
 
 export default {
   async scheduled(event, env, ctx) {
-    const path = event.cron === '*/30 * * * *' ? 'autopilot' : 'tick';
+    const path = event.cron === '0 * * * *' ? 'autopilot' : 'tick';
     ctx.waitUntil(call(env, path));
   },
 
