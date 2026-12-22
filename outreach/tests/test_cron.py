@@ -34,6 +34,7 @@ class CronTickTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 401)
         data = self.client.post(url, HTTP_AUTHORIZATION='Bearer s3cret').json()
         self.assertEqual(data, {'database': 'main', 'purge': 'ok', 'backup_sync': 'no backup database',
+                                'do_not_contact': 'not needed',
                                 'autopilot': 'drafted 2, skipped 0'})
 
     @patch('outreach.cron.retention.purge_if_needed', return_value='exported 3, deleted 3')

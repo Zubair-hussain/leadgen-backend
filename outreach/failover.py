@@ -5,15 +5,19 @@ bounced or complained there is copied into the other database's ContactBlock tab
 ContactBlock is refused (outreach/services.py). So after a switch to the backup (leadgen/failover.py), and after
 the switch back, nobody is contacted twice and nobody who opted out is emailed again.
 
-While the backup has never received this list, it sends nothing at all.
+While the backup has never received this list, it sends nothing at all. When the main database is already cut off,
+the list is rebuilt from Resend's own record of what was sent (rebuild_from_resend). Everyone who opted out had been
+emailed first, so that record covers opt-outs too.
 """
 import logging
 from datetime import timedelta
+from email.utils import parseaddr
 
 from django.conf import settings
-from django.db import connections
+from django.db import connections, transaction
 from django.utils import timezone
 
+from . import resend_client
 from .models import ContactBlock, OutreachMessage, SendThrottle, Suppression
 
 logger = logging.getLogger(__name__)
@@ -42,6 +46,37 @@ def addresses(using):
     for email, reason in Suppression.objects.using(using).values_list('email', 'reason').iterator(chunk_size=CHUNK):
         found[email.strip().lower()] = reason
     return found
+
+
+def rebuild_from_resend():
+    """On the backup, fill the missing do-not-contact list from Resend's sent history. The list is only accepted
+    when that history reaches back to the first cold email; otherwise nothing is stored and sending stays off."""
+    if not backup_has_no_list():
+        return 'not needed'
+    try:
+        rows = resend_client.list_sent()
+    except resend_client.ResendError as exc:
+        return f'sending stays off: {exc}'
+    if not rows:
+        return 'Resend returned no sent emails, sending stays off'
+    reasons = {'bounced': 'bounce', 'suppressed': 'bounce', 'complained': 'complaint'}
+    found = {}
+    for row in rows:
+        for email in row.get('to') or []:
+            email = parseaddr(email)[1].strip().lower()
+            reason = reasons.get(row.get('last_event'), 'contacted')
+            if email and (email not in found or reason != 'contacted'):
+                found[email] = reason
+    oldest = min(str(row['created_at'])[:10] for row in rows)
+    waiting = {email.lower() for email in OutreachMessage.objects.filter(
+        status=OutreachMessage.Status.QUEUED, parent__isnull=True).values_list('to_email', flat=True)}
+    note = f'{len(found)} addresses since {oldest}, {len(waiting & set(found))} of {len(waiting)} queued already emailed'
+    if oldest > settings.OUTREACH_FIRST_SEND_DATE:
+        return f'history has a gap, sending stays off: {note}'
+    with transaction.atomic():
+        _copy(found, 'default')
+    logger.info('Do-not-contact list rebuilt from Resend: %s', note)
+    return f'rebuilt: {note}'
 
 
 def _copy(found, using):

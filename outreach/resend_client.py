@@ -6,6 +6,7 @@ you are added. Replies go to OUTREACH_REPLY_TO (a mailbox you actually read), be
 only sends. Bounces and spam complaints come back through the webhook in outreach/webhooks.py.
 """
 import logging
+import time
 
 import requests
 from django.conf import settings
@@ -60,6 +61,31 @@ def build_payload(to_email, subject, body, list_unsubscribe=True, html=None, mes
     if attachments:
         payload['attachments'] = attachments  # [{'filename': ..., 'content': <base64 text>}]
     return payload
+
+
+def list_sent(pause=0.6, max_pages=100):
+    """Every email Resend still remembers sending (it keeps 30 days), newest first: [{'to', 'created_at',
+    'last_event', ...}]. Raises ResendError unless the whole list was read, so a partial list is never used."""
+    if not settings.RESEND_API_KEY:
+        raise ResendError('RESEND_API_KEY is not set.')
+    found, after = [], None
+    for _ in range(max_pages):
+        params = {'limit': 100, **({'after': after} if after else {})}
+        try:
+            response = requests.get(API_URL, params=params, timeout=20,
+                                    headers={'Authorization': f'Bearer {settings.RESEND_API_KEY}'})
+        except requests.RequestException as exc:
+            raise ResendError(f'Could not reach Resend: {exc}') from exc
+        if response.status_code != 200:
+            raise ResendError(f'Resend would not list emails ({response.status_code}): {response.text[:200]}')
+        page = response.json()
+        rows = page.get('data') or []
+        found += rows
+        if not page.get('has_more') or not rows:
+            return found
+        after = rows[-1]['id']
+        time.sleep(pause)  # stay under Resend's request rate limit
+    raise ResendError('Resend has more emails than expected; the list was not read to the end.')
 
 
 def send_message(to_email, subject, body, list_unsubscribe=True, html=None, message_id=None,

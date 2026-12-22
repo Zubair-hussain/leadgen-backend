@@ -365,6 +365,8 @@ APIFY_API_KEY = os.getenv('APIFY_API_KEY', '')
 OUTREACH_SERPAPI_RESERVE = int(os.getenv('OUTREACH_SERPAPI_RESERVE', '20'))
 OUTREACH_APIFY_RESERVE_USD = float(os.getenv('OUTREACH_APIFY_RESERVE_USD', '0.3'))
 # --- 20 emails a day safely ---
+# The day cold emails first went out through Resend; see outreach/failover.py.
+OUTREACH_FIRST_SEND_DATE = os.getenv('OUTREACH_FIRST_SEND_DATE', '2026-11-14')
 OUTREACH_WARMUP_FROM = os.getenv('OUTREACH_WARMUP_FROM', '')  # ISO date the daily ramp counts from (raised volume)
 OUTREACH_FOLLOWUP_MAX_SHARE = float(os.getenv('OUTREACH_FOLLOWUP_MAX_SHARE', '0.3'))  # follow-ups never crowd out new leads
 OUTREACH_MAX_BOUNCE_RATE = float(os.getenv('OUTREACH_MAX_BOUNCE_RATE', '0.08'))  # sending pauses above this (14 days)

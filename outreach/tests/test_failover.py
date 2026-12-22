@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -86,3 +86,39 @@ class DoNotContactTests(TestCase):
             self.assertEqual(failover.sync(), 'synced 3 to backup, 3 from backup')
             self.assertEqual(failover.sync(), 'not due')
         self.assertEqual(copy.call_count, 2)
+
+
+@override_settings(ON_BACKUP_DATABASE=True, RESEND_API_KEY='re_test', OUTREACH_FIRST_SEND_DATE='2026-11-14')
+class RebuildFromResendTests(TestCase):
+    PAGES = [
+        {'has_more': True, 'data': [
+            {'id': 'b', 'to': ['Joe <Joe@Shop.com>'], 'created_at': '2026-12-01 10:00:00+00', 'last_event': 'delivered'}]},
+        {'has_more': False, 'data': [
+            {'id': 'a', 'to': ['dead@shop.com'], 'created_at': '2026-11-14T09:00:00Z', 'last_event': 'bounced'}]},
+    ]
+
+    def rebuild(self, pages, status=200):
+        answers = [MagicMock(status_code=status, text='no', json=MagicMock(return_value=page)) for page in pages]
+        with patch('outreach.resend_client.requests.get', side_effect=answers) as get, \
+                patch('outreach.resend_client.time.sleep'):
+            return failover.rebuild_from_resend(), get
+
+    def test_every_page_is_read_and_the_queue_opens(self):
+        result, get = self.rebuild(self.PAGES)
+        self.assertTrue(result.startswith('rebuilt: 2 addresses since 2026-11-14'))
+        self.assertEqual(get.call_args.kwargs['params']['after'], 'b')
+        self.assertEqual(dict(ContactBlock.objects.values_list('email', 'reason')),
+                         {'joe@shop.com': 'contacted', 'dead@shop.com': 'bounce'})
+        self.assertFalse(failover.backup_has_no_list())
+        self.assertEqual(failover.rebuild_from_resend(), 'not needed')
+
+    def test_a_gap_keeps_sending_off(self):
+        result, _ = self.rebuild([{**self.PAGES[0], 'has_more': False}])
+        self.assertIn('gap', result)
+        self.assertTrue(failover.backup_has_no_list())
+
+    def test_a_refused_or_partial_list_is_never_used(self):
+        result, _ = self.rebuild(self.PAGES, status=401)
+        self.assertIn('sending stays off', result)
+        self.assertIn('401', result)
+        self.assertTrue(failover.backup_has_no_list())

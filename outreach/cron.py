@@ -129,4 +129,5 @@ def autopilot(request):
     return _run(request, (('database', lambda: 'backup' if settings.ON_BACKUP_DATABASE else 'main'),
                           ('purge', lambda: retention.purge_if_needed(force=force_purge)),
                           ('backup_sync', failover.sync),
+                          ('do_not_contact', failover.rebuild_from_resend),
                           ('autopilot', lambda: run_autopilot(force_hunt=force))))
