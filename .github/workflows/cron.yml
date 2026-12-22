@@ -31,3 +31,9 @@ jobs:
             curl --fail-with-body --silent --show-error --max-time 90 -X POST \
               -H "Authorization: Bearer $CRON_SECRET" "$BACKEND_URL/api/outreach/cron/autopilot/"
           fi
+          # Manual runs also print the pipeline status (counts only, no names or addresses).
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo
+            curl --fail-with-body --silent --show-error --max-time 90 \
+              -H "Authorization: Bearer $CRON_SECRET" "$BACKEND_URL/api/outreach/cron/status/"
+          fi
