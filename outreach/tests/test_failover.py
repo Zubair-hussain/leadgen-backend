@@ -5,7 +5,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from leadgen import failover as db_failover
 from leads.models import Lead
-from outreach import failover, services
+from outreach import autopilot, failover, services
 from outreach.models import ContactBlock, OutreachMessage, Suppression
 
 CONFIG = {'NAME': 'db', 'USER': 'u', 'PASSWORD': 'p', 'HOST': 'h', 'PORT': '5432', 'OPTIONS': {'sslmode': 'require'}}
@@ -112,10 +112,26 @@ class RebuildFromResendTests(TestCase):
         self.assertFalse(failover.backup_has_no_list())
         self.assertEqual(failover.rebuild_from_resend(), 'not needed')
 
-    def test_a_gap_keeps_sending_off(self):
+    def test_a_gap_retires_the_leads_already_held(self):
+        user = get_user_model().objects.create(username='owner', email='o@example.com')
+        lead = Lead.objects.create(owner=user, email='early@shop.com', source='google-maps', is_verified=True)
+        waiting = OutreachMessage.objects.create(owner=user, lead=lead, to_email=lead.email, subject='s', body='b',
+                                                 status='queued')
         result, _ = self.rebuild([{**self.PAGES[0], 'has_more': False}])
-        self.assertIn('gap', result)
-        self.assertTrue(failover.backup_has_no_list())
+        self.assertIn('gap before 2026-12-01: 1 waiting emails cancelled', result)
+        waiting.refresh_from_db()
+        self.assertEqual(waiting.status, 'cancelled')
+        self.assertTrue(failover.blocked('early@shop.com'))
+        self.assertTrue(failover.blocked('joe@shop.com'))
+        self.assertFalse(failover.blocked('new@shop.com'))
+
+    def test_backup_hunts_from_the_other_half_of_the_list(self):
+        user = get_user_model().objects.create(username='owner', email='o@example.com')
+        places = [('a', '1'), ('b', '2'), ('c', '3'), ('d', '4')]
+        with patch('outreach.autopilot.grid', return_value=places):
+            self.assertEqual(autopilot.next_target(user), ('c', '3'))
+            with override_settings(ON_BACKUP_DATABASE=False):
+                self.assertEqual(autopilot.next_target(user), ('a', '1'))
 
     def test_a_refused_or_partial_list_is_never_used(self):
         result, _ = self.rebuild(self.PAGES, status=401)

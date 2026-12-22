@@ -162,8 +162,9 @@ main one. `/cron/status/` and the autopilot response show `database: main` or `b
 
 The two databases share a do-not-contact list (`ContactBlock`): once a day, from the main database, every address
 either one emailed, or that opted out, bounced or complained there, is copied to the other. A first email to an
-address on that list is refused. The backup sends nothing until it has received the list at least once, so the
-first sync has to happen while the main database is up. `DATABASE_FAILOVER=False` turns the switch off.
+address on that list is refused. The backup sends nothing until it has the list. If the main
+database is already cut off, the list is rebuilt from Resend's sent history (30 days). When that does not reach back
+to `OUTREACH_FIRST_SEND_DATE`, leads the backup already holds are retired and it hunts in other places. `DATABASE_FAILOVER=False` turns the switch off.
 
 Run it by hand: `python manage.py purge_leads --show` counts, `--force` runs now, or call
 `/api/outreach/cron/autopilot/?purge=1` with the cron secret.

@@ -17,6 +17,8 @@ from django.conf import settings
 from django.db import connections, transaction
 from django.utils import timezone
 
+from leads.models import Lead
+
 from . import resend_client
 from .models import ContactBlock, OutreachMessage, SendThrottle, Suppression
 
@@ -49,8 +51,12 @@ def addresses(using):
 
 
 def rebuild_from_resend():
-    """On the backup, fill the missing do-not-contact list from Resend's sent history. The list is only accepted
-    when that history reaches back to the first cold email; otherwise nothing is stored and sending stays off."""
+    """On the backup, fill the missing do-not-contact list from Resend's sent history.
+
+    Resend forgets after 30 days. When its history starts later than the first cold email, the oldest recipients are
+    unknown. They came from the first places the main database searched, and the backup began with those same
+    places, so every lead the backup holds at this moment is retired too, and it hunts elsewhere from then on
+    (autopilot.next_target)."""
     if not backup_has_no_list():
         return 'not needed'
     try:
@@ -71,12 +77,22 @@ def rebuild_from_resend():
     waiting = {email.lower() for email in OutreachMessage.objects.filter(
         status=OutreachMessage.Status.QUEUED, parent__isnull=True).values_list('to_email', flat=True)}
     note = f'{len(found)} addresses since {oldest}, {len(waiting & set(found))} of {len(waiting)} queued already emailed'
-    if oldest > settings.OUTREACH_FIRST_SEND_DATE:
-        return f'history has a gap, sending stays off: {note}'
     with transaction.atomic():
+        if oldest > settings.OUTREACH_FIRST_SEND_DATE:
+            note += f', gap before {oldest}: {_retire_current_leads(found)} waiting emails cancelled'
         _copy(found, 'default')
     logger.info('Do-not-contact list rebuilt from Resend: %s', note)
     return f'rebuilt: {note}'
+
+
+def _retire_current_leads(found):
+    """Add every lead held now to the list and cancel its unsent first email. Returns how many were cancelled."""
+    for email in Lead.objects.exclude(email__isnull=True).exclude(email='').values_list('email', flat=True):
+        found.setdefault(email.strip().lower(), 'unverified')
+    return OutreachMessage.objects.filter(
+        status__in=(OutreachMessage.Status.DRAFT, OutreachMessage.Status.QUEUED), parent__isnull=True,
+    ).update(status=OutreachMessage.Status.CANCELLED,
+             skip_reason='May have been emailed from the main database before Resend history begins.')
 
 
 def _copy(found, using):

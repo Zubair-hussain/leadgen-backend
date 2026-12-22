@@ -70,8 +70,13 @@ def grid():
 
 
 def next_target(user):
+    """The next place to search. The backup database starts half way round the list, because it has no record of the
+    places the main database already searched from the top."""
     options = grid()
-    return options[HuntLog.objects.filter(owner=user).count() % len(options)] if options else None
+    if not options:
+        return None
+    start = len(options) // 2 if settings.ON_BACKUP_DATABASE else 0
+    return options[(start + HuntLog.objects.filter(owner=user).count()) % len(options)]
 
 
 def local_zone():
