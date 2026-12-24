@@ -378,7 +378,7 @@ OUTREACH_AUTOPILOT_HOUR = int(os.getenv('OUTREACH_AUTOPILOT_HOUR', '7'))
 # Empty = send in each lead's own local business hours (best replies). Or one zone for everyone, e.g. Asia/Karachi.
 OUTREACH_SEND_TIMEZONE = os.getenv('OUTREACH_SEND_TIMEZONE', '').strip()
 # What you offer and where people book a call. Shown in the signature card; Gemini picks the best-fitting service.
-OUTREACH_BOOKING_URL = os.getenv('OUTREACH_BOOKING_URL', 'https://calendly-booking-navy.vercel.app/')
+OUTREACH_BOOKING_URL = os.getenv('OUTREACH_BOOKING_URL', 'https://book.zubairhussain.xyz/')
 # Public https address used in email links (report page, unsubscribe). A custom domain such as
 # https://check.zubairhussain.xyz (added in Vercel) looks better to spam filters than *.vercel.app.
 OUTREACH_PUBLIC_URL = os.getenv('OUTREACH_PUBLIC_URL', '').strip().rstrip('/')

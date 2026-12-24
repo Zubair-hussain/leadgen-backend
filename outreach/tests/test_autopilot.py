@@ -251,7 +251,7 @@ class OneClickUnsubscribeTests(TestCase):
     def test_email_shows_booking_button_services_and_unsubscribe(self):
         text, html = branding.compose('hi', 'Hello there', unsubscribe_url=self.url)
         self.assertIn('Book a 15-min call', html)
-        self.assertIn('calendly-booking-navy.vercel.app', html)
+        self.assertIn('book.zubairhussain.xyz', html)
         self.assertIn('Website security checks', html)
         self.assertIn(self.url, html)
         self.assertIn(f'Unsubscribe with one click: {self.url}', text)

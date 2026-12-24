@@ -369,13 +369,13 @@ runs before 07:00?). That is exactly how the stuck-lead and double-hunt cases ab
 
 <div align="center">
 
-<a href="https://calendly-booking-navy.vercel.app/">
+<a href="https://book.zubairhussain.xyz/">
   <img src="docs/assets/book-a-call.svg" alt="Book a 15-minute call with Zubair Hussain: website security checks, design and layout, SEO" width="820">
 </a>
 
 **Website security checks · Design & layout · SEO**
 <br>
-<a href="https://calendly-booking-navy.vercel.app/">📅 Book a free 15-minute call</a> · <a href="https://zubairhussain.xyz">🌐 zubairhussain.xyz</a>
+<a href="https://book.zubairhussain.xyz/">📅 Book a free 15-minute call</a> · <a href="https://zubairhussain.xyz">🌐 zubairhussain.xyz</a>
 
 <sub>Built by Zubair Hussain · ⭐ Star the repo if it helped you</sub>
 
